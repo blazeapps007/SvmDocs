@@ -28,10 +28,10 @@ const SECTIONS = [
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
-  title: 'SteemVM Docs',
+  title: 'SvmDocs',
   tagline: 'Build on the Steem Virtual Machine',
-  // Deployment target is set by env: Vercel/local serve at the root; GitHub Pages sets BASE_URL=/SvmDocs/.
-  url: process.env.SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'https://blazeapps007.github.io'),
+  // Production is https://docs.svmapp.com at the root. The GitHub Pages workflow overrides both values.
+  url: process.env.SITE_URL || 'https://docs.svmapp.com',
   baseUrl: process.env.BASE_URL || '/',
   onBrokenLinks: 'warn',
   onBrokenMarkdownLinks: 'warn',
@@ -130,7 +130,7 @@ const config = {
     /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
     ({
       navbar: {
-        title: 'SteemVM Docs',
+        title: 'SvmDocs',
         logo: {
           href: '/',
           alt: 'SteemVM Logo',
@@ -233,7 +233,7 @@ const config = {
       },
       metadata: [
         {
-          name: "SteemVM Docs",
+          name: "SvmDocs",
           content: "Official SteemVM docs: the EVM-compatible Cosmos chain for the Steem blockchain's STEEM token."
         },
         {

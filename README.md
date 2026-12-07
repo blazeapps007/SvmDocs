@@ -1,4 +1,4 @@
-# SteemVM Docs
+# SvmDocs
 
 Welcome to the official SteemVM (Steem Virtual Machine) docs. SteemVM is an EVM-compatible Cosmos chain that brings
 the Steem blockchain's STEEM token onto a smart-contract platform.

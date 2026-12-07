@@ -39,7 +39,7 @@ const CARDS = [
 
 function Home() {
   return (
-    <Layout title="Documentation" description="SteemVM documentation">
+    <Layout description="SteemVM documentation">
       <header className={styles.hero}>
         <div className="container">
           <p className={styles.eyebrow}>Documentation</p>
