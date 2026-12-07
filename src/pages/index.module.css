@@ -1,43 +1,53 @@
-/**
- * CSS files with the .module.css suffix will be treated as CSS modules
- * and scoped locally.
- */
+.hero {
+  padding: 5rem 0 4rem;
+  border-bottom: 1px solid var(--svm-border);
+  background: var(--svm-surface);
+}
 
- .heroBanner {
-  padding: 4rem 0;
-  text-align: center;
-  position: relative;
-  overflow: hidden;
+.eyebrow {
+  margin: 0 0 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ifm-color-primary);
+}
+
+.heroTitle {
+  margin: 0 0 1rem;
+  font-size: 3rem;
+  line-height: 1.1;
+}
+
+.heroSubtitle {
+  max-width: 38rem;
+  margin: 0 0 2rem;
+  font-size: 1.125rem;
+  color: var(--ifm-color-content-secondary);
+}
+
+.heroActions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.main {
+  margin: 0;
+  padding: 1rem 0 4rem;
+}
+
+.contribute {
+  margin-top: 1rem;
+  color: var(--ifm-color-content-secondary);
 }
 
 @media screen and (max-width: 966px) {
-  .heroBanner {
-    padding: 2rem;
+  .hero {
+    padding: 3rem 0 2.5rem;
   }
-}
 
-.buttons {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.cardTitle {
-  color: #e84142;
-}
-
-.features {
-  display: flex;
-  align-items: top;
-  padding: 2rem 0;
-  width: 100%;
-}
-
-.featureImage {
-  height: 200px;
-  width: 200px;
-}
-
-.iconExternalIcon {
-  margin-left: 0.5em;
+  .heroTitle {
+    font-size: 2.25rem;
+  }
 }

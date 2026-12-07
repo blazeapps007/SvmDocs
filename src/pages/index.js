@@ -1,100 +1,85 @@
 import React from "react";
 import Layout from "@theme/Layout";
-import useDocusaurusContext from "@docusaurus/useDocusaurusContext";
+import Link from "@docusaurus/Link";
 import styles from "./index.module.css";
 import Card from "../components/Card";
 
+const CARDS = [
+  {
+    to: "/protocol",
+    title: "Protocol overview",
+    body: "An EVM chain for the Steem blockchain: bridged STEEM, Steem names and accountable validators.",
+  },
+  {
+    to: "/develop/smart-contracts",
+    title: "Build a dApp",
+    body: "Deploy Solidity contracts and call the bridge, name service and price feed.",
+  },
+  {
+    to: "/develop/api",
+    title: "APIs and endpoints",
+    body: "EVM JSON-RPC, CometBFT RPC, Cosmos REST and gRPC endpoints for your application.",
+  },
+  {
+    to: "/protocol/steemvmd-cli/single-node",
+    title: "Run a local node",
+    body: "Run steemvmd on your own machine and try SteemVM locally.",
+  },
+  {
+    to: "/validate",
+    title: "Become a validator",
+    body: "Run a node with your Steem identity, attest the bridge and earn a share of fees.",
+  },
+  {
+    to: "/protocol/security",
+    title: "Security",
+    body: "Read the security policy and learn how to report a vulnerability.",
+  },
+];
+
 function Home() {
-  const context = useDocusaurusContext();
-
   return (
-    <Layout title="Homepage" description="Evmos Docs">
-      <main>
-        <br />
-        <h1 align="center" style={{ fontWeight: "750" }}>
-          Welcome to Evmos Docs
-        </h1>
-        <section className={styles.features}>
-          <div className="container">
-            <div className="row cards__container">
-              <Card
-                to="./protocol/evmos-cli/single-node"
-                header={{
-                  label: "🚀 Launch Your Local Node",
-                }}
-                body={{
-                  label:
-                    "Getting started on Evmos is simple and easy with a local node",
-                }}
-              />
-
-              <Card
-                to="./protocol"
-                header={{
-                  label: "☄️ Learn about Evmos",
-                }}
-                body={{
-                  label:
-                    "Discover why Evmos is the flagship EVM on the Cosmos Ecosystem",
-                }}
-              />
-
-              <Card
-                to="./validate"
-                header={{
-                  label: "😎 Become a Validator",
-                }}
-                body={{
-                  label:
-                    "Join Evmos's Proof-of-Stake protocol to help secure the network and earn rewards",
-                }}
-              />
-
-              <Card
-                to="./develop/api"
-                header={{
-                  label: "💻 View Evmos APIs",
-                }}
-                body={{
-                  label:
-                    "Access low-level protocol interfaces to build your custom dapp",
-                }}
-              />
-
-              <Card
-                to="./develop/smart-contracts"
-                header={{
-                  label: "🛠️ Launch dApp on Evmos",
-                }}
-                body={{
-                  label:
-                    "Learn everything you need to deploy an EVM-compatible smart contract",
-                }}
-              />
-
-              <Card
-                to="./protocol/security"
-                header={{
-                  label: "🛡️ Security on Evmos",
-                }}
-                body={{
-                  label: "Learn about our Security Policy",
-                }}
-              />
-
-              <Card
-                to="https://github.com/evmos"
-                header={{
-                  label: "🛠️ Contribute to Evmos",
-                }}
-                body={{
-                  label:
-                    "Contribute to the thriving ecosystem of Evmos and its open-source initiatives",
-                }}
-              />
-            </div>
+    <Layout title="Documentation" description="SteemVM documentation">
+      <header className={styles.hero}>
+        <div className="container">
+          <p className={styles.eyebrow}>Documentation</p>
+          <h1 className={styles.heroTitle}>SteemVM</h1>
+          <p className={styles.heroSubtitle}>
+            An EVM-compatible chain for the Steem blockchain. Guides and
+            references for developers, validators and protocol contributors.
+          </p>
+          <div className={styles.heroActions}>
+            <Link className="button button--primary button--lg" to="/develop">
+              Get started
+            </Link>
+            <Link
+              className="button button--secondary button--lg"
+              to="/develop/api/networks"
+            >
+              Network details
+            </Link>
           </div>
-        </section>
+        </div>
+      </header>
+      <main className={styles.main}>
+        <div className="container">
+          <div className="row cards__container">
+            {CARDS.map((c) => (
+              <Card
+                key={c.to}
+                to={c.to}
+                header={{ label: c.title }}
+                body={{ label: c.body }}
+              />
+            ))}
+          </div>
+          <p className={styles.contribute}>
+            SteemVM is open source.{" "}
+            <Link to="https://github.com/blazeapps007/SteemVirtualMachine-EVM">
+              Read the code, open issues and send pull requests on GitHub.
+            </Link>
+          </p>
+        </div>
       </main>
     </Layout>
   );
