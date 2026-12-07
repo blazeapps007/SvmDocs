@@ -14,7 +14,7 @@ function defineSection(section, options = {}) {
       id: section,
       sidebarPath: require.resolve('./sidebars.js'),
       breadcrumbs: true,
-      editUrl: 'https://github.com/blazeapps007/docs/tree/main/',
+      editUrl: 'https://github.com/blazeapps007/SvmDocs/tree/main/',
       ...options,
     }),
   ];
@@ -31,7 +31,7 @@ const config = {
   title: 'SteemVM Docs',
   tagline: 'Build on the Steem Virtual Machine',
   url: 'https://blazeapps007.github.io',
-  baseUrl: '/',
+  baseUrl: '/SvmDocs/',
   onBrokenLinks: 'warn',
   onBrokenMarkdownLinks: 'warn',
   favicon: 'img/steemvm.png',
@@ -40,7 +40,7 @@ const config = {
   // GitHub pages deployment config.
   // If you aren't using GitHub pages, you don't need these.
   organizationName: 'blazeapps007', // Usually your GitHub org/user name.
-  projectName: 'docs', // Usually your repo name.
+  projectName: 'SvmDocs', // Usually your repo name.
 
   // Even if you don't use internalization, you can use this field to set useful
   // metadata like html lang. For example, if your site is Chinese, you may want

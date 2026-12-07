@@ -91,13 +91,11 @@ article a {
   -webkit-tap-highlight-color: transparent;
 }
 
-a,
-button,
-[tabindex]:not([tabindex="0"]):not([tabindex^="-"]) {
-  &:focus-visible {
-    outline-offset: 4px;
-    outline: 1px solid var(--color-pearl);
-  }
+a:focus-visible,
+button:focus-visible,
+[tabindex]:not([tabindex="0"]):not([tabindex^="-"]):focus-visible {
+  outline-offset: 4px;
+  outline: 2px solid var(--ifm-color-primary);
 }
 
 h1,
