@@ -12,10 +12,11 @@ The module connects SteemVM to the Steem blockchain. It handles:
   `asteem` or `asbd`;
 - **bridge-out (withdrawals)**: `asteem` or `asbd` burned on SteemVM is paid out on Steem from `@svm.bank`, or refunded
   automatically if it isn't paid in time;
-- the **name service**: verified links from a Steem username to a SteemVM address, used for validator identity;
-- **validator identity data** parsed from validators' staking descriptions;
 - **bridge statistics**: totals bridged in and out;
 - the chain's **fee split** and its only **burn point**.
+
+The Steem name service and validator identity are documented separately, in [SvmNS](svmns.md). They share this
+module's code, gateway and attestation quorum, but not its lifecycle.
 
 The bridge is **attestation-based**, not a light client. Bonded validators each watch Steem with their
 [oracle client](/validate/oracle) and submit attestations; an event takes effect when attestations from
@@ -41,9 +42,10 @@ allocation, funded on Steem before launch).
 
 ### Attestation and quorum
 
-Each bridge event (a deposit, a withdrawal payout or a name registration) is identified on Steem by its transaction
-ID and operation index. A bonded validator's oracle submits the facts it observed: block, timestamp, sender or
-account, amount, asset, memo. The module records one confirmation per validator, grouped by the exact set of facts.
+Each bridge event (a deposit, a withdrawal payout or, for [SvmNS](svmns.md), a name registration) is identified on
+Steem by its transaction ID and operation index. A bonded validator's oracle submits the facts it observed: block,
+timestamp, sender or account, amount, asset, memo. The module records one confirmation per validator, grouped by the
+exact set of facts.
 When the bonded tokens of the validators that confirmed one set of facts reach `bridge_confirmation_threshold` of all
 bonded tokens (`0.666666666666666667`), the event resolves. A validator can't confirm the same event twice, and only
 currently bonded validators can attest.
@@ -116,41 +118,14 @@ A bridge-out is refused if:
   (`ErrExceedsBridgedAmount`). "Bridged in" includes the genesis allocation and refunds. This keeps the chain from
   ever owing more STEEM or SBD than `@svm.bank` received, whatever else happens on chain.
 
-### Name service
-
-The name service links a Steem username to a SteemVM address. The Steem account itself is the root of trust:
-
-1. The Steem account sends at least `name_registration_min_millisteem` (`1`, 0.001 STEEM) to `@svm.bank` with the
-   memo `svm-register <address>`.
-2. Validators attest it with `MsgSubmitNameRegistration`. At the threshold the registration becomes
-   `AWAITING_CONFIRMATION`, and the amount sent is credited to the address (with no fee), so it can pay gas for the
-   next step.
-3. The address confirms with `MsgConfirmName` (or `confirmName` on the precompile). The link becomes `ACTIVE`:
-   `steem-username → address`. If the username already had an active link, the old one is marked `SUPERSEDED`.
-
-A registration that stays in either phase for longer than `name_pending_timeout_blocks` (`50400`, ~3.5 days) expires.
-The clock restarts when it reaches `AWAITING_CONFIRMATION`, so the address always gets the full window to confirm.
-
-### Validator identity
-
-SteemVM has no anonymous validators. The chain wraps x/staking's message server (`app/stakinggate`) so that
-`MsgCreateValidator` and `MsgEditValidator` are rejected unless:
-
-- the validator's `moniker` is an `ACTIVE` name link owned by the operator's account, and
-- `description.details` contains the Steem public keys in the form `owner=STM…;active=STM…;posting=STM…`.
-
-The check applies on every route: direct transactions, `authz`, ICA, governance and the EVM staking precompile. It
-is skipped when `name_service_enabled` is off. Genesis validators skip it, because the module's parameters aren't
-set yet when genesis transactions are delivered. The `ValidatorIdentity` query returns the parsed username and keys
-of any validator.
-
 ### Fee exemption
 
 Validator duties ride free. SteemVM's Cosmos ante handler (`app/ante_steembridge.go`) skips the fee for:
 
-- `MsgAttestDeposit`, `MsgAttestWithdrawalPayout` and `MsgSubmitNameRegistration` from a bonded validator, up to 100
-  per validator per block, if the message would be accepted;
-- `MsgConfirmName` from the registration's destination address, up to 10 per address per block.
+- `MsgAttestDeposit` and `MsgAttestWithdrawalPayout` from a bonded validator, up to 100 per validator per block, if the
+  message would be accepted;
+- the name service messages `MsgSubmitNameRegistration` and `MsgConfirmName`, under the limits listed in
+  [SvmNS](svmns.md#fee-exemption).
 
 A transaction that doesn't qualify pays the normal fee. `MsgBridgeOut` always pays a fee. Price-feed votes of
 [`x/oracle/data`](oracle.md) are not exempt.
@@ -198,9 +173,6 @@ State is stored with `cosmossdk.io/collections` under the `steembridge` store ke
 | Deposit indexes | By Steem `(txid, op_index)`, by status, confirmations by validator, votes per fact set |
 | `Withdrawal` (by id) | One record per bridge-out, with payout confirmations and status |
 | Withdrawal indexes | By status, confirmations by validator, payout votes |
-| `NameRegistration` (by id) | One record per registration transfer |
-| Name indexes | By `(txid, op_index)`, by status, by Steem account, awaiting by destination |
-| `NameRecord` | Active links, by Steem account and by address |
 | `BridgeTotals` | Total minted and burned, for `asteem` and `asbd` |
 | Fee-exemption counters | Per-block free attestation and confirmation counts |
 | Bridge duty queue | Finalized events waiting for their grace period, and the validators that owe them |
@@ -266,31 +238,11 @@ message Withdrawal {
 }
 ```
 
-### NameRegistration and NameRecord
-
-```protobuf
-enum NameRegistrationStatus {
-  NAME_REGISTRATION_STATUS_PENDING = 0;
-  NAME_REGISTRATION_STATUS_AWAITING_CONFIRMATION = 1;
-  NAME_REGISTRATION_STATUS_ACTIVE = 2;
-  NAME_REGISTRATION_STATUS_UNCLAIMABLE = 3;
-  NAME_REGISTRATION_STATUS_EXPIRED = 4;
-  NAME_REGISTRATION_STATUS_SUPERSEDED = 5;
-}
-
-message NameRecord {
-  string steem_account = 1;
-  string address = 2;
-  uint64 registration_id = 3;
-  uint64 linked_at = 4;
-}
-```
-
 ### Genesis State
 
-The genesis state holds the parameters, the deposit, withdrawal and name registration lists with their counters,
-the active name links, and the total minted and burned `asteem`. The mainnet genesis sets `relayer_start_block` and
-`relayer_start_block_id` to the Steem block the chain is anchored to.
+The genesis state holds the parameters, the deposit and withdrawal lists with their counters, the name
+registrations and active name links (see [SvmNS](svmns.md)), and the total minted and burned `asteem`. The mainnet
+genesis sets `relayer_start_block` and `relayer_start_block_id` to the Steem block the chain is anchored to.
 
 ## Messages
 
@@ -299,16 +251,16 @@ the active name links, and the total minted and burned `asteem`. The mainnet gen
 | `MsgAttestDeposit` | bonded validator (`validator`, account address) | Attest a Steem transfer to the gateway: `txid`, `op_index`, `steem_block`, `steem_timestamp`, `steem_sender`, `gateway_account`, `amount_millisteem`, `memo`, `asset` |
 | `MsgBridgeOut` | any account (`sender`) | Burn `amount_asteem` of `asset` and request a payout to `destination_steem_account` with `memo` |
 | `MsgAttestWithdrawalPayout` | bonded validator | Attest the Steem payout of `withdrawal_id`: `steem_txid`, `op_index`, `steem_block`, `steem_timestamp`, `amount_millisteem`, `asset`, `destination_steem_account`, `memo` |
-| `MsgSubmitNameRegistration` | bonded validator | Attest a name registration transfer: `txid`, `op_index`, `steem_block`, `steem_timestamp`, `steem_account`, `gateway_account`, `amount_millisteem`, `memo` |
-| `MsgConfirmName` | the registration's destination (`confirmer`) | Accept `registration_id` and activate the link |
 | `MsgUpdateParams` | gov module account | Replace the module parameters (governance proposal) |
 
-`gateway_account` in attestations must be `svm.bank`.
+`gateway_account` in attestations must be `svm.bank`. The name service messages `MsgSubmitNameRegistration` and
+`MsgConfirmName` are listed in [SvmNS](svmns.md#messages).
 
 ### Precompile
 
-The steembridge precompile at `0x0000000000000000000000000000000000000900` exposes `confirmName`, `bridgeOut`
-(STEEM), `resolveName`, `namesOf` and `awaitingRegistrationIds` to contracts and wallets. See the
+The steembridge precompile at `0x0000000000000000000000000000000000000900` exposes `bridgeOut` (STEEM) to
+contracts and wallets, plus the name functions `confirmName`, `resolveName`, `namesOf` and `awaitingRegistrationIds`
+for [SvmNS](svmns.md). See the
 [steembridge precompile](/develop/smart-contracts/precompiles/steembridge).
 
 ## Begin Block
@@ -324,7 +276,7 @@ In order:
    ordered last and evaluates the slash window.
 2. `ExpireDeposits`: marks `PENDING` deposits older than `deposit_timeout_blocks` as `EXPIRED` and frees their
    Steem transaction for a fresh attestation.
-3. `ExpireNameRegistrations`: expires registrations whose current phase is older than `name_pending_timeout_blocks`.
+3. `ExpireNameRegistrations`: expires name registrations ([SvmNS](svmns.md#end-block)).
 4. `RefundExpiredWithdrawals`: refunds `REQUESTED` withdrawals older than `withdrawal_timeout_blocks`. Refunds are
    counted as minted in the bridge totals.
 5. `SweepBlackHole`: burns the whole balance of `steemblackhole`: bridge-out amounts, the 25% fee burn, and anything
@@ -348,11 +300,9 @@ Each expiry and refund sweep looks at no more than 1,000 of the oldest open reco
 | `withdrawal_processed` | Payout reached the threshold |
 | `withdrawal_refunded` | Automatic refund (`withdrawal_id`, `destination`, `amount`) |
 | `withdrawal_payout_attested_after_refund` | Payout attested for an already refunded withdrawal |
-| `name_registration_created`, `name_registration_confirmed`, `name_registration_mismatch` | Name attestations |
-| `name_registration_awaiting` | Registration reached the threshold |
-| `name_registration_unclaimable`, `name_registration_expired` | Registration failed or expired |
-| `name_linked`, `name_superseded` | Link activated, old link replaced |
 | `parameters_updated` | Parameters changed by governance |
+
+Name service events are listed in [SvmNS](svmns.md#events).
 
 ## Parameters
 
@@ -365,13 +315,13 @@ Each expiry and refund sweep looks at no more than 1,000 of the oldest open reco
 | `minimum_bridge_amount` | uint64 | `0` | Minimum amount in millisteem (0 = none) |
 | `maximum_bridge_amount` | uint64 | `0` | Maximum deposit in millisteem (0 = none) |
 | `deposit_timeout_blocks` | uint64 | `50400` | Blocks before a pending deposit expires (~3.5 days) |
-| `name_service_enabled` | bool | `true` | Accept name registrations; also turns the validator identity gate on |
-| `name_registration_min_millisteem` | uint64 | `1` | Minimum registration transfer (0.001 STEEM) |
-| `name_pending_timeout_blocks` | uint64 | `50400` | Blocks per registration phase before it expires |
 | `relayer_start_block` | uint64 | `111044119` | Steem anchor block: earlier blocks are rejected |
 | `relayer_start_block_id` | string | `069e6617b6e0a2a376757a727428b1712f710fc6` | Block ID of the anchor block |
 | `bridge_fee_bps` | uint32 | `25` | Bridge fee in basis points (0.25%) |
 | `withdrawal_timeout_blocks` | uint64 | `50400` | Blocks before an unpaid withdrawal is refunded |
+
+The name service parameters (`name_service_enabled`, `name_registration_min_millisteem`,
+`name_pending_timeout_blocks`) are in the same parameter set and are listed in [SvmNS](svmns.md#parameters).
 
 Live values: `steemvmd q steembridge params` or
 [`https://api.steemvmscan.com/steemvm/steembridge/v1/params`](https://api.steemvmscan.com/steemvm/steembridge/v1/params).
@@ -391,7 +341,7 @@ Live values: `steemvmd q steembridge params` or
 | 1108 | invalid steem account name |
 | 1109 | invalid amount |
 | 1110 | too many free deposit confirmations submitted by this validator this block |
-| 1111–1118 | name service: disabled, already resolved, mismatch, not found, not awaiting confirmation, signer is not the destination, below the minimum, too many free confirmations |
+| 1111–1118 | name service (see [SvmNS](svmns.md#errors)) |
 | 1119–1123 | withdrawals: not found, already processed, duplicate attestation, payout mismatch, already refunded |
 | 1124 | steem block is before this chain's steem anchor (`relayer_start_block`) |
 | 1125 | bridge-out would exceed what was bridged in |
@@ -403,21 +353,15 @@ Live values: `steemvmd q steembridge params` or
 | Command | Description |
 | --- | --- |
 | `steemvmd tx steembridge bridge-out [destination-steem-account] [amount-asteem] [memo] [asset]` | Bridge out; `asset` is `BRIDGE_ASSET_STEEM` or `BRIDGE_ASSET_SBD`, the amount in the asset's base denom (`asteem` or `asbd`) |
-| `steemvmd tx steembridge confirm-name [registration-id]` | Confirm a name registration |
 | `steemvmd tx steembridge attest-deposit …` | Validator attestation (normally sent by the oracle client) |
 | `steemvmd tx steembridge attest-withdrawal-payout …` | Validator attestation |
-| `steemvmd tx steembridge submit-name-registration …` | Validator attestation |
 | `steemvmd q steembridge params` | Parameters |
 | `steemvmd q steembridge bridge-statistics` | Totals minted, burned and outstanding |
 | `steemvmd q steembridge deposit-by-txid [txid] [op-index]` | Find a deposit by its Steem transaction |
 | `steemvmd q steembridge get-withdrawal [id]` | A withdrawal and its status |
 | `steemvmd q steembridge requested-withdrawals` | Withdrawals waiting for payout |
-| `steemvmd q steembridge resolve-name [steem-account]` | Address linked to a Steem username |
-| `steemvmd q steembridge names-by-address [address]` | Names linked to an address |
-| `steemvmd q steembridge awaiting-name-registrations-by-destination [address]` | Registrations an address can confirm |
-| `steemvmd q steembridge validator-identity [validator-address]` | Steem identity of a validator |
 
-The full list, with every argument, is in
+Name service commands are listed in [SvmNS](svmns.md#cli). The full list, with every argument, is in
 [`docs/CLI_REFERENCE.md`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/docs/CLI_REFERENCE.md)
 and [`Instructions/ORACLE_COMMANDS.md`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/Instructions/ORACLE_COMMANDS.md).
 
@@ -434,13 +378,8 @@ The `steemvm.steembridge.v1.Query` service is served under `/steemvm/steembridge
 | `GetWithdrawal` / `ListWithdrawal` | `/steemvm/steembridge/v1/withdrawal/{id}` / `/steemvm/steembridge/v1/withdrawal` |
 | `RequestedWithdrawals` / `ProcessedWithdrawals` | `…/requested_withdrawals` / `…/processed_withdrawals` |
 | `BridgeStatistics` | `/steemvm/steembridge/v1/bridge_statistics` |
-| `ResolveName` | `/steemvm/steembridge/v1/name/{steem_account}` |
-| `NamesByAddress` | `/steemvm/steembridge/v1/names_by_address/{address}` |
-| `NameRegistration` / `NameRegistrationByTxid` | `…/name_registration/{id}` / `…/name_registration_by_txid/{txid}/{op_index}` |
-| `NameRegistrationsByAccount` | `/steemvm/steembridge/v1/name_registrations_by_account/{steem_account}` |
-| `PendingNameRegistrations` / `AwaitingNameRegistrations` | `…/pending_name_registrations` / `…/awaiting_name_registrations` |
-| `AwaitingNameRegistrationsByDestination` | `…/awaiting_name_registrations_by_destination/{address}` |
-| `ValidatorIdentity` | `/steemvm/steembridge/v1/validator_identity/{validator_address}` |
+
+Name service queries are listed in [SvmNS](svmns.md#grpc-and-rest).
 
 `bridge_statistics` returns `total_minted_asteem`, `total_burned_asteem` and `net_outstanding`. `net_outstanding` is
 what `@svm.bank` owes, not the `asteem` bank supply: the supply is lower, because slashing and the 25% fee burn

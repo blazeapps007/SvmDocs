@@ -10,7 +10,9 @@ along with their documentation.
 ## SteemVM
 
 - [steembridge](steembridge.md) (`x/oracle/bridge`) - The Steem ↔ SteemVM bridge (deposits, bridge-outs and
-  refunds), the Steem name service, validator identity data, bridge statistics, the fee split and the black-hole burn.
+  refunds), bridge statistics, the fee split and the black-hole burn.
+- [SvmNS](svmns.md) - The Steem name service: verified links from a Steem username to a SteemVM address, and the
+  validator identity check built on them. Implemented in the same `x/oracle/bridge` package.
 - [oracle](oracle.md) (`x/oracle` and `x/oracle/data`) - The unified oracle slashing engine, and the commit-reveal
   price feed for STEEM/USD, SBD/USD, STEEM/SBD and Steem's feed price.
 - `steemvm` (`x/steemvm`) - A scaffolded placeholder module that holds only an empty parameter set.

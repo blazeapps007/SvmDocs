@@ -48,8 +48,8 @@ SteemVM is a sovereign Cosmos SDK chain with its own validator set and native to
 It uses the standard SDK modules (auth, bank, staking, distribution, gov, slashing, authz, feegrant, upgrade, vesting
 and others), the cosmos/evm modules (`evm`, `feemarket`, `erc20`), the IBC modules, and its own modules:
 
-* **`steembridge`** (Go package `x/oracle/bridge`): the Steem↔SteemVM bridge, the Steem name service
-  and the validator identity check.
+* **`steembridge`** (Go package `x/oracle/bridge`): the Steem↔SteemVM bridge.
+* **SvmNS** (also in `x/oracle/bridge`): the Steem name service and the validator identity check.
 * **`oracledata`** (`x/oracle/data`): a commit-reveal price feed for STEEM/USD, SBD/USD, STEEM/SBD
   and Steem's feed price.
 * **`oracle`** (`x/oracle`): one slashing engine for both oracle duties (price feed and bridge attestations).
@@ -85,6 +85,8 @@ See the [steembridge module](/protocol/modules/steembridge) for the details,
 and [svm.bank multisig](/validate/svm-bank-multisig) for how payouts are signed.
 
 ## Name service and validator identity
+
+The name service, SvmNS, has its own page: see [SvmNS](modules/svmns.md).
 
 A Steem user links their username to a SteemVM address by sending `0.001 STEEM` to `svm.bank` with the memo
 `svm-register <address>`. Validators attest the transfer, and the owner of the address then confirms the link
