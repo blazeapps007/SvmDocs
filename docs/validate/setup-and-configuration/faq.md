@@ -85,7 +85,8 @@ transaction with the following information:
   unbond and claim rewards, and is the address the Steem name must be linked to.
 - **Validator's name** (the **moniker**): must be the operator's Steem username, ACTIVE-linked to the operator
   address.
-- **Validator's details**: must carry the Steem account's public keys as `owner=STM…;active=STM…;posting=STM…`.
+- **Validator's details**: until the v0.0.9 upgrade, must carry the Steem account's public keys as
+  `owner=STM…;active=STM…;posting=STM…`. From v0.0.9 it is free text.
 - **Validator's website, identity, security contact** *(optional)*
 - **Initial commission rate**: the commission rate charged to delegators.
 - **Maximum commission**: the maximum commission rate which this validator will ever be allowed to charge.
@@ -114,7 +115,8 @@ SteemVM does not allow anonymous validators. The staking module is wrapped (`app
 `MsgCreateValidator` and `MsgEditValidator` are rejected unless:
 
 - the moniker is a Steem username with an **ACTIVE** name link owned by the operator's address, and
-- `details` carries that account's `owner`, `active` and `posting` public keys.
+- until the v0.0.9 upgrade, `details` carries that account's `owner`, `active` and `posting` public keys (from
+  v0.0.9, `details` is free text).
 
 The rule holds on every route: a direct transaction, authz, interchain accounts, governance proposals, and the EVM
 staking precompile at `0x…0800`.

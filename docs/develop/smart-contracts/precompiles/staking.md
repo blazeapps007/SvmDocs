@@ -245,15 +245,15 @@ event CancelUnbondingDelegation(
 
 ## Validator identity gate
 
-SteemVM has no anonymous validators. `createValidator` and `editValidator` are refused unless:
+SteemVM has no anonymous validators. `createValidator` and `editValidator` are refused unless
+`description.moniker` is a Steem account name with an **active** name-service link owned by the operator's account
+(registered on Steem and confirmed with `confirmName`; see [steembridge](./steembridge.md)).
 
-- `description.moniker` is a Steem account name with an **active** name-service link owned by the operator's
-  account (registered on Steem and confirmed with `confirmName`; see [steembridge](./steembridge.md)), and
-- `description.details` embeds the account's three Steem public keys in the form
-  `owner=STM...;active=STM...;posting=STM...`.
+Until the v0.0.9 upgrade, `description.details` must also embed the account's three Steem public keys in the form
+`owner=STM...;active=STM...;posting=STM...`. From v0.0.9, `details` is free text.
 
-An edit is checked on the moniker and details it leaves in place, so the identity can be changed but never
-removed. An edit that sends `"[do-not-modify]"` for both fields always passes the gate. The rule is enforced
+An edit is checked on the moniker it leaves in place, so the identity can be changed but never removed. An edit
+that sends `"[do-not-modify]"` for the moniker always passes the gate (before v0.0.9, the same applied to details). The rule is enforced
 in one place for every route: direct Cosmos transactions, authz, governance and this precompile. See
 [Run a validator](/validate/mainnet) for the full procedure.
 

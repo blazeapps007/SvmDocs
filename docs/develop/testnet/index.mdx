@@ -38,7 +38,7 @@ from mainnet: for example, this config activates only the bech32, staking, distr
 :::note
 The [validator identity gate](/validate/mainnet) applies on local chains too, whenever the bridge's name service is
 enabled. Genesis validators are exempt, but a validator created after launch needs an ACTIVE Steem name link as its
-moniker and its Steem public keys in `details`, unless you set the `steembridge` parameter `name_service_enabled` to
+moniker (and, before v0.0.9, its Steem public keys in `details`), unless you set the `steembridge` parameter `name_service_enabled` to
 `false` in your local genesis.
 :::
 

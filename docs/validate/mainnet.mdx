@@ -262,6 +262,9 @@ The `details` field holds **public** keys (they start with `STM`). Never put a p
 published on-chain forever.
 :::
 
+The keys in `details` are required only until the v0.0.9 upgrade. From v0.0.9, `details` is free text (or empty),
+and only the moniker's name link is checked. `new-validator.sh` still fills in the keys, which is harmless.
+
 ```bash
 docker exec -it steemvm-node /root/go/bin/steemvmd tx staking create-validator /workspace/validator.json \
   --from <key-name> --keyring-backend test --home /root/.steemvm \

@@ -58,10 +58,9 @@ use the `ResolveName` and `NamesByAddress` queries.
 ### Validator identity
 
 SteemVM has no anonymous validators. The chain wraps x/staking's message server (`app/stakinggate`) so that
-`MsgCreateValidator` and `MsgEditValidator` are rejected unless:
-
-- the validator's `moniker` is an `ACTIVE` name link owned by the operator's account, and
-- `description.details` contains the Steem public keys in the form `owner=STM…;active=STM…;posting=STM…`.
+`MsgCreateValidator` and `MsgEditValidator` are rejected unless the validator's `moniker` is an `ACTIVE` name link
+owned by the operator's account. Until the v0.0.9 upgrade, `description.details` must also contain the Steem public
+keys in the form `owner=STM…;active=STM…;posting=STM…`; from v0.0.9, `details` is free text.
 
 The check applies on every route: direct transactions, `authz`, ICA, governance and the EVM staking precompile. It
 is skipped when `name_service_enabled` is off. Genesis validators skip it, because the module's parameters aren't

@@ -141,8 +141,8 @@ A `gentx` does three things:
 
 :::note
 On a running SteemVM chain, `MsgCreateValidator` is only accepted if the moniker is an active Steem name link owned
-by the operator and `details` contains the Steem `owner`/`active`/`posting` public keys. Genesis validators skip
-this check, so a local `gentx` works without them. Validators you create later on the local chain must pass it,
+by the operator (before v0.0.9, `details` also had to contain the Steem `owner`/`active`/`posting` public keys).
+Genesis validators skip this check, so a local `gentx` works without a name link. Validators you create later on the local chain must pass it,
 unless you set `steembridge` `name_service_enabled` to `false` in the genesis.
 :::
 

@@ -27,7 +27,8 @@ validator keys. It never holds funds and is not managed by the keyring.
 No. Steem accounts use their own keys (owner, active, posting, memo, with `STM…` public keys) on the Steem blockchain.
 A SteemVM account is an `eth_secp256k1` key. The two are linked only through the name service, when you send
 `svm-register <address>` from your Steem account and confirm it from the SteemVM address.
-Validators additionally publish their Steem public keys in their validator `details`.
+Until v0.0.9, validators also had to publish their Steem public keys in their validator `details`; from v0.0.9 this
+is no longer required.
 The validator's oracle client uses the Steem **active** key only, and refuses to start with an owner key,
 posting key or master password.
 

@@ -40,8 +40,10 @@ Validators set a commission on the rewards their delegators receive.
 SteemVM has no anonymous validators. To create a validator you must prove you own a Steem account:
 
 - your validator's **moniker must be your Steem username**,
-- that username must have an **ACTIVE** link in SteemVM's name service pointing at your validator's own address, and
-- the validator's `details` field must carry the account's `owner`, `active` and `posting` **public** keys.
+- that username must have an **ACTIVE** link in SteemVM's name service pointing at your validator's own address.
+
+Until the v0.0.9 upgrade, the validator's `details` field must also carry the account's `owner`, `active` and
+`posting` **public** keys. From v0.0.9, `details` is free text and the keys are no longer required.
 
 The rule is enforced by a wrapper around the staking module (`app/stakinggate`), so it holds on every route a
 validator can be created or edited by: a direct transaction, authz, interchain accounts, governance, and the EVM

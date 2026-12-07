@@ -14,7 +14,8 @@ workflow, so read the [caveats](#before-you-start-the-nodes) below before you us
 
 :::note
 Create every validator of a local network at genesis. On a running SteemVM chain, `MsgCreateValidator` is only
-accepted for an operator who owns an active Steem name link and puts its Steem public keys in `details`, and name
+accepted for an operator who owns an active Steem name link (before v0.0.9, also with its Steem public keys in
+`details`), and name
 links come from Steem through the oracle. Genesis validators skip that check. Validators added later must pass it,
 unless `steembridge` `name_service_enabled` is `false` in the genesis.
 :::

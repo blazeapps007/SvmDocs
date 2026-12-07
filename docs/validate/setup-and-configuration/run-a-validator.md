@@ -25,7 +25,8 @@ name (the scripts name it after your Steem username).
 ## Create Your Validator
 
 Creating a validator on SteemVM needs a Steem identity: your moniker must be your Steem username, that name must be
-ACTIVE-linked to your validator key's address, and `details` must carry the account's public keys. The
+ACTIVE-linked to your validator key's address, and, until the v0.0.9 upgrade, `details` must carry the account's
+public keys. The
 [mainnet guide](./../mainnet) walks through it; `new-validator.sh` does all of it.
 
 Your node's consensus public key goes into `validator.json`:
@@ -97,7 +98,8 @@ docker exec -it steemvm-node /root/go/bin/steemvmd tx staking edit-validator \
   its commission once per day and within `commission-max-change-rate` bounds.
 
 If you later link a different Steem account, re-register and confirm the new name first, then set both the new
-`--moniker` and the new account's `--details` (`owner=STM…;active=STM…;posting=STM…`) in one edit.
+`--moniker` (before v0.0.9, together with the new account's `--details`, `owner=STM…;active=STM…;posting=STM…`, in
+one edit).
 
 ## View Validator Description
 
