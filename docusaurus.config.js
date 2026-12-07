@@ -30,8 +30,9 @@ const SECTIONS = [
 const config = {
   title: 'SteemVM Docs',
   tagline: 'Build on the Steem Virtual Machine',
-  url: 'https://blazeapps007.github.io',
-  baseUrl: '/SvmDocs/',
+  // Deployment target is set by env: Vercel/local serve at the root; GitHub Pages sets BASE_URL=/SvmDocs/.
+  url: process.env.SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'https://blazeapps007.github.io'),
+  baseUrl: process.env.BASE_URL || '/',
   onBrokenLinks: 'warn',
   onBrokenMarkdownLinks: 'warn',
   favicon: 'img/steemvm.png',
