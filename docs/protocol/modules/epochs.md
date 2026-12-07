@@ -2,223 +2,107 @@
 
 ## Abstract
 
-This document specifies the internal `x/epochs` module of the Evmos Hub.
+This document describes the `x/epochs` module as it runs on SteemVM. It is the standard Cosmos SDK (v0.54.4)
+module, wired in `app/app_config.go`.
 
-Often, when working with the [Cosmos SDK](https://github.com/cosmos/cosmos-sdk),
-we would like to run certain pieces of code every so often.
+Often, when working with the [Cosmos SDK](https://github.com/cosmos/cosmos-sdk), we would like to run certain pieces
+of code every so often. The purpose of `x/epochs` is to let other modules be signaled that a certain amount of
+(wall-clock) time has passed, without each of them keeping its own timer. Modules subscribe through hooks.
 
-The purpose of the `epochs` module is to allow other modules to maintain
-that they would like to be signaled once in a time period.
-So, another module can specify it wants to execute certain code once a week, starting at UTC-time = x.
-`epochs` creates a generalized epoch interface to other modules so they can be more easily signaled upon such events.
+On SteemVM the module keeps four timers running, but **no module subscribes to them**: no SteemVM, cosmos/evm or
+SDK module registers epoch hooks in this app. SteemVM's periodic logic counts blocks instead: the oracle
+`slash_window` and `vote_period`, and the bridge timeouts. The epochs are informational only.
 
 ## Contents
 
-1. **[Concept](#concepts)**
+1. **[Concepts](#concepts)**
 2. **[State](#state)**
 3. **[Events](#events)**
-4. **[Keeper](#keepers)**
-5. **[Hooks](#hooks)**
-6. **[Queries](#queries)**
-7. **[Future improvements](#future-improvements)**
+4. **[Hooks](#hooks)**
+5. **[Queries](#queries)**
+6. **[Block-Time Drifts](#block-time-drifts)**
 
 ## Concepts
 
-The `epochs` module defines on-chain timers that execute at fixed time intervals.
-Other Evmos modules can then register logic to be executed at the timer ticks.
-We refer to the period in between two timer ticks as an "epoch".
+An epoch is a named timer with a fixed duration. When a block's time passes the end of the current epoch, the module
+ends that epoch and starts the next one, in BeginBlock, and calls the `AfterEpochEnd` and `BeforeEpochStart` hooks
+of any subscribed module.
 
-Every timer has a unique identifier, and every epoch will have a start time and an end time,
-where `end time = start time + timer interval`.
+Epochs are based on block time, not block height, so they keep wall-clock length if block times change.
 
 ## State
 
-### State Objects
+### EpochInfo
 
-The `x/epochs` module keeps the following `objects in state`:
+Each timer is an `EpochInfo`, stored under its identifier:
 
-| State Object | Description         | Key                  | Value               | Store |
-|--------------|---------------------|----------------------|---------------------|-------|
-| `EpochInfo`  | Epoch info bytecode | `[]byte{identifier}` | `[]byte{epochInfo}` | KV    |
+| Field | Description |
+| --- | --- |
+| `identifier` | Unique name of the epoch |
+| `start_time` | Time the epoch timer starts counting from |
+| `duration` | Length of one epoch |
+| `current_epoch` | Number of the current epoch |
+| `current_epoch_start_time` | Start time of the current epoch |
+| `epoch_counting_started` | Whether counting has begun |
+| `current_epoch_start_height` | Block height at which the current epoch began |
 
-#### EpochInfo
+### Genesis State
 
-An `EpochInfo` defines several variables:
+The mainnet genesis (`Instructions/genesis.json`) contains the module's four default epochs:
 
-1. `identifier` keeps an epoch identification string
-2. `start_time` keeps the start time for epoch counting:
-   if block height passes `start_time`, then `epoch_counting_started` is set
-3. `duration` keeps the target epoch duration
-4. `current_epoch` keeps the current active epoch number
-5. `current_epoch_start_time` keeps the start time of the current epoch
-6. `epoch_counting_started` is a flag set with `start_time`, at which point `epoch_number` will be counted
-7. `current_epoch_start_height` keeps the start block height of the current epoch
+| Identifier | Duration |
+| --- | --- |
+| `minute` | `60s` |
+| `hour` | `3600s` |
+| `day` | `86400s` |
+| `week` | `604800s` |
 
-```protobuf
-message EpochInfo {
-    string identifier = 1;
-    google.protobuf.Timestamp start_time = 2 [
-        (gogoproto.stdtime) = true,
-        (gogoproto.nullable) = false,
-        (gogoproto.moretags) = "yaml:\"start_time\""
-    ];
-    google.protobuf.Duration duration = 3 [
-        (gogoproto.nullable) = false,
-        (gogoproto.stdduration) = true,
-        (gogoproto.jsontag) = "duration,omitempty",
-        (gogoproto.moretags) = "yaml:\"duration\""
-    ];
-    int64 current_epoch = 4;
-    google.protobuf.Timestamp current_epoch_start_time = 5 [
-        (gogoproto.stdtime) = true,
-        (gogoproto.nullable) = false,
-        (gogoproto.moretags) = "yaml:\"current_epoch_start_time\""
-    ];
-    bool epoch_counting_started = 6;
-    reserved 7;
-    int64 current_epoch_start_height = 8;
-}
-```
-
-The `epochs` module keeps these `EpochInfo` objects in state, which are initialized at genesis
-and are modified on begin blockers or end blockers.
-
-#### Genesis State
-
-The `x/epochs` module's `GenesisState` defines the state necessary for initializing the chain
-from a previously exported height.
-It contains a slice containing all the `EpochInfo` objects kept in state:
-
-```go
-// Genesis State defines the epoch module's genesis state
-type GenesisState struct {
-    // list of EpochInfo structs corresponding to all epochs
-	Epochs []EpochInfo `protobuf:"bytes,1,rep,name=epochs,proto3" json:"epochs"`
-}
-```
+Their `start_time` was left empty in the genesis file, so counting started at the chain's genesis time
+(2026-11-04T23:48:54Z).
 
 ## Events
 
-The `x/epochs` module emits the following events:
+The module emits typed events in BeginBlock:
 
-### BeginBlocker
-
-| Type          | Attribute Key     | Attribute Value   |
-| ------------- | ----------------- | ----------------- |
-| `epoch_start` | `"epoch_number"`  | `{epoch_number}`  |
-| `epoch_start` | `"start_time"`    | `{start_time}`    |
-
-### EndBlocker
-
-| Type           | Attribute Key    | Attribute Value   |
-| ------------- | ----------------- | ----------------- |
-| `epoch_end`   | `"epoch_number"`  | `{epoch_number}`  |
-
-## Keepers
-
-The `x/epochs` module only exposes one keeper, the epochs keeper, which can be used to manage epochs.
-
-### Epochs Keeper
-
-Presently only one fully-permissioned epochs keeper is exposed,
-which has the ability to both read and write the `EpochInfo` for all epochs,
-and to iterate over all stored epochs.
-
-```go
-// Keeper of epoch nodule maintains collections of epochs and hooks.
-type Keeper struct {
-	cdc      codec.Codec
-	storeKey storetypes.StoreKey
-	hooks    types.EpochHooks
-}
-```
-
-```go
-// Keeper is the interface for epoch module keeper
-type Keeper interface {
-  // GetEpochInfo returns epoch info by identifier
-  GetEpochInfo(ctx sdk.Context, identifier string) types.EpochInfo
-
-  // SetEpochInfo set epoch info
-  SetEpochInfo(ctx sdk.Context, epoch types.EpochInfo)
-
-  // DeleteEpochInfo delete epoch info
-  DeleteEpochInfo(ctx sdk.Context, identifier string)
-
-  // IterateEpochInfo iterate through epochs
-  IterateEpochInfo(ctx sdk.Context, fn func(index int64, epochInfo types.EpochInfo) (stop bool))
-
-  // Get all epoch infos
-  AllEpochInfos(ctx sdk.Context) []types.EpochInfo
-}
-```
+| Type | Attributes | When |
+| --- | --- | --- |
+| `cosmos.epochs.v1beta1.EventEpochEnd` | `epoch_number` | An epoch ends |
+| `cosmos.epochs.v1beta1.EventEpochStart` | `epoch_number`, `epoch_start_time` | An epoch starts |
 
 ## Hooks
 
-The `x/epochs` module implements hooks so that other modules can use epochs
-to allow facets of the [Cosmos SDK](https://github.com/cosmos/cosmos-sdk) to run on specific schedules.
-
-### Hooks Implementation
-
 ```go
-// combine multiple epoch hooks, all hook functions are run in array sequence
-type MultiEpochHooks []types.EpochHooks
-
-// AfterEpochEnd is called when epoch is going to be ended, epochNumber is the
-// number of epoch that is ending
-func (mh MultiEpochHooks) AfterEpochEnd(ctx sdk.Context, epochIdentifier string, epochNumber int64) {...}
-
-// BeforeEpochStart is called when epoch is going to be started, epochNumber is
-// the number of epoch that is starting
-func (mh MultiEpochHooks) BeforeEpochStart(ctx sdk.Context, epochIdentifier string, epochNumber int64) {...}
-
-// AfterEpochEnd executes the indicated hook after epochs ends
-func (k Keeper) AfterEpochEnd(ctx sdk.Context, identifier string, epochNumber int64) {...}
-
-// BeforeEpochStart executes the indicated hook before the epochs
-func (k Keeper) BeforeEpochStart(ctx sdk.Context, identifier string, epochNumber int64) {...}
-```
-
-### Recieving Hooks
-
-When other modules (outside of `x/epochs`) recieve hooks,
-they need to filter the value `epochIdentifier`, and only do executions for a specific `epochIdentifier`.
-
-The filtered values from `epochIdentifier` could be stored in the `Params` of other modules,
-so they can be modified by governance.
-
-Governance can change epoch periods from `week` to `day` as needed.
-
-## Queries
-
-The `x/epochs` module provides the following queries to check the module's state.
-
-```protobuf
-service Query {
-  // EpochInfos provide running epochInfos
-  rpc EpochInfos(QueryEpochsInfoRequest) returns (QueryEpochsInfoResponse) {}
-  // CurrentEpoch provide current epoch of specified identifier
-  rpc CurrentEpoch(QueryCurrentEpochRequest) returns (QueryCurrentEpochResponse) {}
+type EpochHooks interface {
+    // the first block whose timestamp is after the duration is counted as the end of the epoch
+    AfterEpochEnd(ctx context.Context, epochIdentifier string, epochNumber int64) error
+    // new epoch is next block of epoch end block
+    BeforeEpochStart(ctx context.Context, epochIdentifier string, epochNumber int64) error
 }
 ```
 
-## Future Improvements
+A module that wants epoch signals implements `EpochHooks` and checks `epochIdentifier` to react only to the epochs
+it cares about. The epochs module runs each hook in a cached context and ignores a hook error (it is logged), so a
+failing hook can't halt the chain.
 
-### Correct Usage
+No module implements these hooks on SteemVM today.
 
-In the current design, each epoch should be at least two blocks, as the start block should be different from the endblock.
-Because of this, the time allocated to each epoch will be `max(block_time x 2, epoch_duration)`.
-For example: if the `epoch_duration` is set to `1s`, and `block_time` is `5s`, actual epoch time should be `10s`.
+## Queries
 
-It is recommended to configure `epoch_duration` to be more than two times the `block_time`, to use this module correctly.
-If there is a mismatch between the `epoch_duration` and the actual epoch time, as in the example above,
-then module logic could become invalid.
+| Command | REST endpoint | Description |
+| --- | --- | --- |
+| `steemvmd q epochs epoch-infos` | `/cosmos/epochs/v1beta1/epochs` | All running epochs |
+| `steemvmd q epochs current-epoch [identifier]` | `/cosmos/epochs/v1beta1/current_epoch` | Current epoch number of one identifier |
 
-### Block-Time Drifts
+```bash
+curl https://api.steemvmscan.com/cosmos/epochs/v1beta1/epochs
+```
 
-This implementation of the `x/epochs` module has block-time drifts based on the value of `block_time`.
-For example: if we have an epoch of 100 units that ends at `t=100`,
-and we have a block at `t=97` and a block at `t=104` and `t=110`, this epoch ends at `t=104`,
-and the new epoch will start at `t=110`.
+The module has no transaction messages.
 
-There are time drifts here, varying about 1-2 blocks time, which will slow down epochs.
+## Block-Time Drifts
+
+An epoch ends at the first block whose time is after the end of the epoch, so each epoch ends slightly later than its
+nominal end. The next epoch's start time is computed from the previous start time plus the duration, not from the
+block time, so this lateness does not accumulate.
+
+If the chain halts for longer than an epoch, it catches up one epoch per block after it restarts.

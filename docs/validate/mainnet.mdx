@@ -1,192 +1,332 @@
 ---
-sidebar_position: 5
+sidebar_position: 2
 ---
 
-# Mainnet
+# Join Mainnet
 
-This document outlines the steps to join an existing mainnet.
+This document outlines the steps to run a node on <ProjectValue keyword='name' /> mainnet and to become a validator.
 
 ## Prerequisite Readings
 
-- [Validator Security](./security)
+- [Validator Overview](./index.md)
+- [Validator Security](./security/index.md)
 
 import Highlighter from '@site/src/components/Highlighter';
 import ProjectValue from '@site/src/components/ProjectValue';
 
 ## Mainnet
 
-You need to set the **genesis file** and **seeds**. If you need more information about past networks, check our
-[mainnet repo](https://github.com/evmos/mainnet). The table below gives an overview of all Mainnet Chain
-IDs. Note that, the displayed version might differ when an active Software Upgrade proposal exists on chain.
+Mainnet was launched from genesis on release v0.0.8, so one binary replays every block from the canonical
+[`Instructions/genesis.json`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/Instructions/genesis.json).
+Note that the displayed version might differ when a software upgrade proposal is active on chain.
 
-| Chain ID       | Description     | Site                                                               | Version                                                      | Status  |
-| -------------- | --------------- | ------------------------------------------------------------------ | ------------------------------------------------------------ | ------- |
-| `evmos_9001-2` | Evmos Mainnet 2 | [Evmos](https://github.com/evmos/mainnet/tree/main/evmos_9001-2) | [<Highlighter keyword="mainnet_version" />](https://github.com/evmos/evmos/releases) | `Live`  |
-| `evmos_9001-1` | Evmos Mainnet 1 | [Evmos](https://github.com/evmos/mainnet/tree/main/evmos_9001-1) | [`v2.0.1`](https://github.com/evmos/evmos/releases/v2.0.1) | `Stale` |
+| Chain ID                | EVM Chain ID       | Description                     | Version                                                                                                              | Status |
+| ----------------------- | ------------------ | ------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------ |
+| `SteemVM-Manaslu-81630` | `81630` (`0x13ede`) | <ProjectValue keyword='name' /> Mainnet | [<Highlighter keyword="mainnet_version" />](https://github.com/blazeapps007/SteemVirtualMachine-EVM/tree/release/v0.0.8) | `Live` |
+
+:::tip
+SteemVM has no public testnet at this time. To experiment, run a local node (see the
+[single node guide](./../protocol/steemvmd-cli/single-node)). A local chain also reports EVM chain ID `81630`, so an
+EVM transaction signed for a local node can be replayed on mainnet: use throwaway keys there.
+:::
 
 :::warning
 **IMPORTANT:** If you join mainnet as a validator make sure you follow all the
-[security](./security) recommendations!
+[security](./security/index.md) recommendations!
 :::
 
-## Server Timezone Configuration
+## Before You Start
 
-Make sure your server **timezone configuration is UTC**.
-To know what is your current timezone, run the `timedatectl` command.
+A SteemVM validator needs a **Steem identity**. Your validator's moniker must be your Steem username, that username
+must have an ACTIVE name link pointing at your validator key's address, and your validator's `details` must carry the
+account's `owner`, `active` and `posting` public keys. `create-validator` is rejected until all three hold.
 
-:::danger
-🚨 **DANGER**: Having a different timezone configuration
-may cause a `LastResultsHash` mismatch error.
-This will take down your node!
-:::
+You need:
 
-## Install `evmosd`
+- a Linux server with at least 2 vCPU, 4 GB of RAM and 80 GB of SSD (4 vCPU and 8 GB recommended), with TCP port
+  `26656` reachable from the internet;
+- your Steem account's **active** private key. It is used for the 0.001 STEEM name registration and by your oracle's
+  `svm.bank` signer. Never use the owner key, the posting key or the master password;
+- about 415 STEEM on that Steem account for your self-stake. There is no faucet and no inflation: every STEEM on
+  <ProjectValue keyword='name' /> is bridged in from Steem.
 
-Follow the [installation](./../validate/setup-and-configuration/run-a-validator) document to
-install the <ProjectValue keyword='name' /> binary <Highlighter keyword="binary" />.
+There are four ways to get there. All of them end with the same bonded validator; they differ in how much is
+automated.
+
+| Path | Use it when |
+|---|---|
+| [One command (`install.sh`)](#one-command-install) | A fresh Ubuntu or Debian server. Recommended |
+| [`new-validator.sh`](#guided-setup-new-validatorsh) | You already cloned the repository and have Docker |
+| [Manual Docker Compose](#manual-docker-compose) | You want to run each step yourself |
+| [From source](#run-from-source) | You don't want Docker |
+
+## One-Command Install
+
+On a fresh Ubuntu or Debian server (for example a DigitalOcean Droplet with Ubuntu 24.04 LTS), run as root:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/blazeapps007/SteemVirtualMachine-EVM/release/v0.0.9/install.sh | sudo bash
+```
+
+The installer asks for two things: your **Steem username** and your **Steem active private key**. It checks the
+account exists and checks the key against the account's active authority. The key is typed into the terminal only,
+never put on a command line, and saved only in the server's `oracle/.env` (mode 600).
+
+Then it:
+
+1. installs Docker with the Compose plugin, git, curl and jq;
+2. opens p2p port `26656` if `ufw` is active;
+3. clones the repository to `/opt/steemvm` (branch `release/v0.0.9`; its node image stays `v0.0.8`, the version
+   mainnet runs, until the v0.0.9 upgrade height);
+4. runs `new-validator.sh` with your answers, CoinGecko as the price source, and state-sync from
+   <ProjectValue keyword='cosmos_rpc_url' />.
+
+`new-validator.sh` then does everything described in the next section. If the setup stops part-way, for example on a
+registration or funding timeout, don't run the installer again. Finish with:
+
+```bash
+cd /opt/steemvm && ./reset.sh --rejoin-only
+```
+
+## Guided Setup: `new-validator.sh`
+
+From the repository root, with Docker and Docker Compose installed:
+
+```bash
+git clone https://github.com/blazeapps007/SteemVirtualMachine-EVM.git
+cd SteemVirtualMachine-EVM
+./new-validator.sh
+```
+
+The script runs these steps, asking you to confirm where it matters:
+
+1. Asks for your Steem username (it becomes your moniker and local key name) and fetches the account's owner, active
+   and posting public keys.
+2. Asks for your Steem active private key and checks it against the account.
+3. Asks for a price source: CoinMarketCap (needs an API key) or CoinGecko (key optional).
+4. Fetches the network's live `genesis.json` and peer list, starts the node and waits for it to sync, using
+   state-sync once the chain is old enough to serve snapshots.
+5. Creates a new `eth_secp256k1` key, saves the address to `validator-address.txt` and the mnemonic to
+   `validator-mnemonic.txt` (mode 600).
+6. Sends the 0.001 STEEM name registration from your Steem account to `svm.bank` (memo `svm-register <address>`),
+   waits for the validators to attest it, and confirms the name.
+7. Sends the stake transfer (414 STEEM by default, after you confirm) to `svm.bank` with memo
+   `svm-deposit <address>` and waits for it to be bridged in.
+8. Writes `validator.json` and creates the validator with 400 STEEM self-stake (10% commission, 20% max, 1% max daily
+   change).
+9. Exports the validator key into `oracle/.env` and starts the oracle client with its `svm.bank` signer on.
+
+Useful options (see the script's header comment for the full list):
+
+| Option | What it does |
+|---|---|
+| `STAKE_AMOUNT=<n>asteem` | Self-stake, default `400000000000000000000asteem` (400 STEEM) |
+| `BRIDGE_STEEM=<n>` | Whole STEEM to bridge in, default stake + 14 |
+| `ORACLE_PROFILE=go\|python\|js` | Which oracle client to run, default `go` |
+| `KEYRING=file` or `os` | Use a password-protected keyring instead of `test` |
+| `--fix-config` | Patch known stale config values (for example `mempool.type`) and restart |
+| `--cleanup` / `--cleanup-full` | Remove generated files; `--cleanup-full` also wipes the node home (irreversible) |
 
 :::warning
-Make sure you have the right version of <Highlighter keyword="binary" /> installed.
+Back up `validator-mnemonic.txt` somewhere offline. It is the only way to recover your validator's account key. If
+the script stopped after the node synced, use `./reset.sh --rejoin-only`: running `new-validator.sh` again starts over
+with a new key.
 :::
 
-### Save Chain ID
+## Manual Docker Compose
 
-We recommend saving the mainnet `chain-id` into your <Highlighter keyword="binary" />'s `client.toml`.
-This will make it so you do not have to manually pass in the `chain-id` flag for every CLI command.
+These are the steps the scripts automate. The full walkthrough with every command is in
+[`Instructions/README.md`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/Instructions/README.md).
+Anything in `<angle brackets>` is a value you substitute.
 
-:::tip
-See the Official [Chain IDs](./../protocol/concepts/chain-id#official-chain-ids) for reference.
-:::
+| Step | What |
+|---|---|
+| 1–3 | Install Docker, start the node, wait for sync |
+| 4 | Create your key (your chain address) |
+| 5 | Send `0.001 STEEM` with memo `svm-register <address>` |
+| 6 | Confirm the name is yours, so the link goes ACTIVE |
+| 7 | Bridge in STEEM for the self-stake |
+| 8–9 | Build `validator.json` and create the validator |
+| 10 | Run an oracle client |
+
+### 1. Start the node
 
 ```bash
-evmosd config chain-id evmos_9001-2
+docker --version && docker compose version
+docker compose up -d
+docker compose logs -f
 ```
 
-## Initialize Node
+The first start pulls the <Highlighter keyword="docker_image" postText=":v0.0.8" /> image. On an empty node home the
+image's entrypoint seeds `Instructions/app.toml` and `Instructions/config.toml` from their `.example` templates, runs
+`steemvmd init`, copies in the mainnet `genesis.json`, and starts the node under cosmovisor. The node home is your
+host's `~/.steemvm` (override with `STEEMVM_HOME`).
 
-We need to initialize the node to create all the necessary validator and node configuration files:
+Optionally set the node's P2P moniker in `Instructions/config.toml` first. That moniker is only a label; your
+validator's verified moniker is the one in `validator.json`.
+
+### 2. Wait for sync
 
 ```bash
-evmosd init <your_custom_moniker> --chain-id evmos_9001-2
+curl -s http://localhost:26657/status | grep catching_up
+```
+
+Wait for `"catching_up": false`.
+
+### 3. Create your key
+
+```bash
+docker exec -it steemvm-node /root/go/bin/steemvmd keys add <key-name> \
+  --key-type eth_secp256k1 --keyring-backend test --home /root/.steemvm
+```
+
+Write down the mnemonic. The key is an `eth_secp256k1` key at coin type 60, so the same mnemonic imported into
+MetaMask gives the same account: the `steem1…` and `0x…` addresses are two encodings of the same key. Don't create a
+plain `secp256k1` key; it can't sign EVM transactions.
+
+### 4. Link your Steem account
+
+From the Steem account you want to validate as, send a transfer on Steem:
+
+| Field | Value |
+|---|---|
+| **To** | `svm.bank` |
+| **Amount** | `0.001 STEEM` (the minimum) |
+| **Memo** | `svm-register <your steem1… address>` |
+
+The sending account is the name that gets linked, and the memo address must be your validator key's address. Once
+validators holding 2/3 of bonded stake have attested the transfer, the registration waits for your confirmation:
+
+```bash
+docker exec -it steemvm-node /root/go/bin/steemvmd query steembridge \
+  awaiting-name-registrations-by-destination <your-address>
+
+docker exec -it steemvm-node /root/go/bin/steemvmd tx steembridge confirm-name <registration-id> \
+  --from <key-name> --keyring-backend test --home /root/.steemvm \
+  --chain-id SteemVM-Manaslu-81630 --gas auto --gas-adjustment 1.5 --fees 0asteem -y
+```
+
+Valid confirmations are fee-exempt, so `--fees 0asteem` works with an empty balance. The 0.001 STEEM you sent is
+also credited to your address as gas money. Check the link:
+
+```bash
+docker exec -it steemvm-node /root/go/bin/steemvmd query steembridge resolve-name <steem-username>
+```
+
+It must print your address.
+
+### 5. Bridge in your stake
+
+Send STEEM from your Steem account to `svm.bank` with memo `svm-deposit <your address>` (the bare address works too).
+The bridge keeps 0.25%. A 414 STEEM transfer arrives as 412.965 STEEM. Check your balance:
+
+```bash
+docker exec -it steemvm-node /root/go/bin/steemvmd query bank balances <your-address>
+```
+
+### 6. Create the validator
+
+Get your node's consensus public key and your Steem account's public keys:
+
+```bash
+docker exec steemvm-node /root/go/bin/steemvmd comet show-validator --home /root/.steemvm
+
+curl -s https://api.steemit.com -X POST -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","method":"condenser_api.get_accounts","params":[["<steem-username>"]],"id":1}' \
+  | python3 -c "import sys,json; d=json.load(sys.stdin)['result'][0]; \
+print('owner  ', d['owner']['key_auths'][0][0]); \
+print('active ', d['active']['key_auths'][0][0]); \
+print('posting', d['posting']['key_auths'][0][0])"
+```
+
+Create `validator.json` in the repository root (it appears in the container as `/workspace/validator.json`):
+
+```json
+{
+  "pubkey": {"@type":"/cosmos.crypto.ed25519.PubKey","key":"<your consensus pubkey>"},
+  "amount": "400000000000000000000asteem",
+  "moniker": "<steem-username>",
+  "identity": "",
+  "website": "",
+  "security": "",
+  "details": "owner=STM<owner-key>;active=STM<active-key>;posting=STM<posting-key>",
+  "commission-rate": "0.10",
+  "commission-max-rate": "0.20",
+  "commission-max-change-rate": "0.01",
+  "min-self-delegation": "1"
+}
 ```
 
 :::danger
-Monikers can contain only ASCII characters. Using Unicode characters will render your node unreachable.
-:::
-
-By default, the `init` command creates your `~/.evmosd` (i.e `$HOME`) directory with subfolders `config/` and `data/`.
-In the `config` directory, the most important files for configuration are `app.toml` and `config.toml`.
-
-## Genesis & Seeds
-
-### Copy the Genesis File
-
-Download the `genesis.json` file from the [`archive`](https://archive.evmos.org/mainnet/genesis.json) and copy it over
-to the `config` directory: `~/.evmosd/config/genesis.json`. This is a genesis file with the chain-id and genesis
-accounts balances.
-
-```bash
-wget https://archive.evmos.org/mainnet/genesis.json
-mv genesis.json ~/.evmosd/config/
-```
-
-Then verify the correctness of the genesis configuration file:
-
-```bash
-evmosd validate-genesis
-```
-
-### Add Seed Nodes
-
-Your node needs to know how to find [peers](https://docs.tendermint.com/v0.34/tendermint-core/using-tendermint.html#peers).
-You'll need to add healthy [seed nodes](https://docs.tendermint.com/v0.34/tendermint-core/using-tendermint.html#seed)
-to `$HOME/.evmosd/config/config.toml`. The [`mainnet`](https://github.com/evmos/mainnet) repo contains links to some
-seed nodes.
-
-Edit the file located in `~/.evmosd/config/config.toml` and the `seeds` to the following:
-
-```toml
-#######################################################
-###           P2P Configuration Options             ###
-#######################################################
-[p2p]
-
-# ...
-
-# Comma separated list of seed nodes to connect to
-seeds = "<node-id>@<ip>:<p2p port>"
-```
-
-You can use the following code to get seeds from the repo and add it to your config:
-
-```bash
-SEEDS=`curl -sL https://raw.githubusercontent.com/evmos/mainnet/main/evmos_9001-2/seeds.txt | awk '{print $1}' | paste -s -d, -`
-sed -i.bak -e "s/^seeds =.*/seeds = \"$SEEDS\"/" ~/.evmosd/config/config.toml
-```
-
-:::tip
-For more information on seeds and peers, you can the Tendermint [P2P documentation](https://docs.tendermint.com/master/spec/p2p/peer.html).
-:::
-
-### Add Persistent Peers
-
-We can set the [`persistent_peers`](https://docs.tendermint.com/v0.34/tendermint-core/using-tendermint.html#persistent-peer)
-field in `~/.evmosd/config/config.toml` to specify peers that your node will maintain persistent
-connections with.
-
-## Run a Mainnet Validator
-
-:::tip
-For more details on how to run your validator, follow the validator [these](./setup-and-configuration/run-a-validator)
-instructions.
+The `details` field holds **public** keys (they start with `STM`). Never put a private key in it: it would be
+published on-chain forever.
 :::
 
 ```bash
-evmosd tx staking create-validator \
---amount=1000000000000aevmos \
---pubkey=$(evmosd tendermint show-validator) \
---moniker="EvmosWhale" \
---chain-id=<chain_id> \
---commission-rate="0.05" \
---commission-max-rate="0.20" \
---commission-max-change-rate="0.01" \
---min-self-delegation="1000000" \
---gas="auto" \
---gas-prices="0.025aevmos" \
---from=<key_name>
+docker exec -it steemvm-node /root/go/bin/steemvmd tx staking create-validator /workspace/validator.json \
+  --from <key-name> --keyring-backend test --home /root/.steemvm \
+  --chain-id SteemVM-Manaslu-81630 --gas auto --gas-adjustment 1.5 \
+  --gas-prices 1000000000asteem -y
 ```
 
-:::danger
-🚨 **DANGER**: <u>Never</u> create your validator keys using a [`test`](./../protocol/concepts/keyring#testing)
-keying backend. Doing so might result in a loss of funds by making your funds remotely accessible via the `eth_sendTransaction`
-JSON-RPC endpoint.
+`amount` is in <Highlighter keyword="base_denom" /> (18 decimals): `400000000000000000000asteem` is 400 STEEM. Leave
+some STEEM liquid: the price feed pays gas.
 
-Ref: [Security Advisory: Insecurely configured geth can make funds remotely accessible](https://blog.ethereum.org/2015/08/29/security-alert-insecurely-configured-geth-can-make-funds-remotely-accessible/)
-:::
+### 7. Start the oracle client
 
-## Start mainnet
+A bonded validator must run exactly one oracle client. See [Run the oracle client](./oracle).
 
-The final step is to [start the nodes](./../protocol/evmos-cli/single-node#start-node). Once enough voting power (+2/3)
-from the genesis validators is up-and-running, the node will start producing blocks.
+## Run from Source
+
+You can run `steemvmd` without Docker. Key creation, the name link, `validator.json` and staking are the same CLI
+commands, run against your own home directory instead of through `docker exec`.
+
+Build with the Makefile, which stamps a fixed version. It needs Go and a C compiler (`CGO_ENABLED=1`):
 
 ```bash
-evmosd start
+git clone https://github.com/blazeapps007/SteemVirtualMachine-EVM.git
+cd SteemVirtualMachine-EVM
+git checkout release/v0.0.8
+make install
+steemvmd version     # prints 0.0.8
 ```
 
-## Share your Peer
-
-You can share your peer to posting it in the `#find-peers` channel in the [Evmos Discord](https://discord.gg/evmos).
-
-:::tip
-To get your Node ID use
+Then initialize the home, install the genesis and the config templates:
 
 ```bash
-evmosd tendermint show-node-id
+steemvmd init <moniker> --chain-id SteemVM-Manaslu-81630 --home ~/.steemvm
+cp Instructions/genesis.json ~/.steemvm/config/genesis.json
+cp Instructions/app.toml.example ~/.steemvm/config/app.toml
+cp Instructions/config.toml.example ~/.steemvm/config/config.toml
 ```
 
-:::
+The templates already carry the settings the node needs, among them `minimum-gas-prices = "1000000000asteem"`,
+`evm-chain-id = 81630`, `[mempool] type = "app"` and a set of `persistent_peers`. The template leaves the EVM
+JSON-RPC server off (`[json-rpc] enable = false`); the Docker image turns it on with start flags (`--json-rpc.enable`,
+`--json-rpc.api "eth,net,web3,txpool,debug"` and others, see `docker-entrypoint.sh`). A validator doesn't need it.
+
+Run the node under cosmovisor so it switches binaries by itself at upgrade heights. See
+[Automated Upgrades](./upgrades/automated-upgrades) for the cosmovisor setup and a systemd unit.
+
+## Peers
+
+`Instructions/config.toml.example` ships with `persistent_peers` for live mainnet nodes. To rebuild the list from the
+network's live node set (it asks <ProjectValue keyword='cosmos_rpc_url' /> for its peers and keeps only those whose
+p2p port answers from your server), run from the repository root:
+
+```bash
+./update_peers.sh --restart
+```
+
+To share your own peer, get your node ID:
+
+```bash
+docker exec steemvm-node /root/go/bin/steemvmd comet show-node-id --home /root/.steemvm
+```
+
+Your peer address is `<node-id>@<public-ip>:26656`.
 
 ## State Syncing a Node
 
-If you want to join the network using State Sync (quick, but not applicable for archive nodes), check our
-[State Sync](./setup-and-configuration/state-sync) page.
+A new node can replay from genesis or state-sync from a recent snapshot. The scripts state-sync automatically. See
+[State Sync](./setup-and-configuration/state-sync).

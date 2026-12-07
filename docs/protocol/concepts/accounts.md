@@ -4,224 +4,200 @@ sidebar_position: 1
 
 # Accounts
 
-Crypto Wallets (or Accounts) can be created
-and represented in unique ways on different blockchains.
-For developers who interface with account types on Evmos,
-e.g. during wallet integration on their dApp frontend,
-it is therefore important to understand that accounts on Evmos are implemented
-to be compatible with Ethereum type addresses.
+Crypto wallets (or accounts) can be created and represented in different ways on different blockchains.
+For developers who work with accounts on SteemVM, for example when integrating wallets into a dApp frontend,
+it is important to understand that SteemVM accounts are Ethereum accounts:
+the same key and the same 20-byte address, shown either as `0x…` or as `steem1…`.
 
 ## Prerequisite Readings
 
-- [Cosmos SDK Accounts](https://docs.cosmos.network/main/learn/beginner/accounts)
-- [Ethereum Accounts](https://ethereum.org/en/whitepaper/#ethereum-accounts)
+- [Cosmos SDK Accounts](https://docs.cosmos.network/sdk/v0.53/learn/beginner/accounts)
+- [Ethereum Accounts](https://ethereum.org/en/developers/docs/accounts/)
 
 ## Creating Accounts
 
-To create one account you can either
-create a private key, a keystore file (a private key protected by a password),
-or a mnemonic phrase (a string of words that can access multiple private keys).
+To create an account you can create a private key, a keystore file (a private key protected by a password),
+or a mnemonic phrase (a string of words that can derive many private keys).
 
-Aside from having different security features,
-the biggest difference between each of these is
-that a private key or keystore file only creates one account.
-Creating a mnemonic phrase gives you control of many accounts,
-all accessible with that same phrase.
+Aside from having different security features, the biggest difference between these is
+that a private key or keystore file only gives you one account.
+A mnemonic phrase gives you control of many accounts, all accessible with that same phrase.
 
-Cosmos blockchains, like Evmos, support creating accounts with mnemonic phrases,
-otherwise known as
+Cosmos chains, like SteemVM, support creating accounts from mnemonic phrases, known as
 [hierarchical deterministic key generation](https://github.com/confio/cosmos-hd-key-derivation-spec) (HD keys).
-This allows the user to create accounts on multiple blockchains
-without having to manage multiple secrets.
-
-HD keys generate addresses by taking the mnemonic phrase
-and combining it with a piece of information called a [derivation path](https://learnmeabitcoin.com/technical/derivation-paths).
-Blockchains can differ in which derivation path they support.
-To access all accounts from an mnemonic phrase on a blockchain,
-it is therefore important to use that blockchain's specific derivation path.
+HD keys derive addresses by combining the mnemonic phrase with a
+[derivation path](https://learnmeabitcoin.com/technical/derivation-paths).
+Blockchains can differ in which derivation path they use,
+so to reach the same accounts from a mnemonic you must use that chain's derivation path.
 
 ## Representing Accounts
 
 The terms "account" and "address" are often used interchangeably to describe crypto wallets.
 In the Cosmos SDK, an account designates a pair of public key (PubKey) and private key (PrivKey).
-The derivation path defines what the private key, public key, and address would be.
+The derivation path defines what the private key, public key, and address are.
 
-The PubKey can be derived to generate various addresses in different formats,
-which are used to identify users (among other parties) in the application.
-A common address form for Cosmos chains is the bech32 format (e.g. `evmos1...`).
-Addresses are also associated with messages to identify the sender of the message.
+The PubKey can be encoded into addresses in different formats, which identify users and other parties.
+A common address form on Cosmos chains is the bech32 format (on SteemVM, `steem1...`).
+Addresses are also attached to messages to identify their sender.
 
-The PrivKey is used to generate digital signatures to prove
-that an address associated with the PrivKey approved of a given message.
-The proof is performed by applying a cryptographic scheme to the PrivKey,
-known as Elliptic Curve Digital Signature Algorithm (ECDSA),
-to generate a PubKey that is compared with the address in the message.
+The PrivKey is used to create digital signatures that prove that the owner of an address approved a message.
+The signature scheme is the Elliptic Curve Digital Signature Algorithm (ECDSA): the chain recovers or verifies the
+signer's public key and compares it with the address in the message.
 
-## Evmos Accounts
+## SteemVM Accounts
 
-Evmos defines its own custom `Account` type
-to implement a HD wallet that is compatible with Ethereum type addresses.
-It uses Ethereum's ECDSA secp256k1 curve for keys (`eth_secp265k1`)
-and satisfies the [EIP84](https://github.com/ethereum/EIPs/issues/84)
-for full [BIP44](https://github.com/bitcoin/bips/blob/master/bip-0044.mediawiki) paths.
-This cryptographic curve is not to be confused with [Bitcoin's ECDSA secp256k1](https://en.bitcoin.it/wiki/Secp256k1) curve.
+SteemVM accounts use Ethereum's keys: the secp256k1 curve, with addresses derived the Ethereum way
+(Keccak-256 of the public key, last 20 bytes). On Cosmos SDK chains this key type is called **`eth_secp256k1`**.
+It is the default and the only key type of the `steemvmd` keyring.
 
-The root HD path for Evmos-based accounts is `m/44'/60'/0'/0`.
-Evmos uses the Coin type `60` to support Ethereum type accounts,
-unlike many other Cosmos chains that use Coin type `118` ([list of coin types](https://github.com/satoshilabs/slips/blob/master/slip-0044.md)
+The HD path is `m/44'/60'/0'/0/0` for the first account: SteemVM uses the
+[BIP44](https://github.com/bitcoin/bips/blob/master/bip-0044.mediawiki) coin type `60` of Ethereum, unlike many other
+Cosmos chains that use coin type `118` ([list of coin types](https://github.com/satoshilabs/slips/blob/master/slip-0044.md)).
 
-The custom Evmos [EthAccount](https://github.com/evmos/evmos/blob/main/types/account.go#L28-L33)
-satisfies the `AccountI` interface from the Cosmos SDK auth module
-and includes additional fields that are required for Ethereum type addresses:
+As a result, **one mnemonic gives the same account in MetaMask and in `steemvmd`**. Import your `steemvmd` mnemonic
+into MetaMask, or import a MetaMask private key with `steemvmd keys unsafe-import-eth-key`, and you get the same
+account and the same balance.
 
-```go
-// EthAccountI represents the interface of an EVM compatible account
-type EthAccountI interface {
-	authtypes.AccountI
-	// EthAddress returns the ethereum Address representation of the AccAddress
-	EthAddress() common.Address
-	// CodeHash is the keccak256 hash of the contract code (if any)
-	GetCodeHash() common.Hash
-	// SetCodeHash sets the code hash to the account fields
-	SetCodeHash(code common.Hash) error
-	// Type returns the type of Ethereum Account (EOA or Contract)
-	Type() int8
-}
-```
+:::warning
+Do not create keys with the plain Cosmos `secp256k1` type for SteemVM (for example with a generic Cosmos wallet
+set to coin type 118). Those accounts cannot sign EVM transactions, and their mnemonic derives a different
+address in MetaMask.
+:::
 
-For more information on Ethereum accounts head over to the [x/evm module](../modules/evm.md#concepts).
+On-chain, an account is a standard Cosmos SDK `BaseAccount` whose public key has the type
+`/cosmos.evm.crypto.v1.ethsecp256k1.PubKey`. A contract's code and code hash are stored by the
+[EVM module](../modules/evm.md), not in the account itself.
 
 ### Addresses and Public Keys
 
-[BIP-0173](https://github.com/satoshilabs/slips/blob/master/slip-0173.md) defines a new format for segregated witness
-output addresses that contains a human-readable part that identifies the Bech32 usage. Evmos uses the following
-HRP (human readable prefix) as the base HRP:
+[BIP-0173](https://github.com/satoshilabs/slips/blob/master/slip-0173.md) defines the bech32 format, which has a
+human-readable part (HRP) that identifies its usage. SteemVM's base HRP is `steem`.
 
-| Network   | Mainnet | Testnet |
-|-----------|---------|---------|
-| Evmos     | `evmos` | `evmos` |
+There are 3 main types of HRP for the `Addresses`/`PubKeys` on SteemVM:
 
-There are 3 main types of HRP for the `Addresses`/`PubKeys` available by default on Evmos:
-
-- Addresses and Keys for **accounts**, which identify users (e.g. the sender of a `message`). They are derived using
- the **`eth_secp256k1`** curve.
-- Addresses and Keys for **validator operators**, which identify the operators of validators. They are derived using
- the **`eth_secp256k1`** curve.
-- Addresses and Keys for **consensus nodes**, which identify the validator nodes participating in consensus. They are
- derived using the **`ed25519`** curve.
+- Addresses and keys for **accounts**, which identify users (e.g. the sender of a `message`). They are derived using
+  the **`eth_secp256k1`** curve.
+- Addresses and keys for **validator operators**, which identify the operators of validators. They are the operator's
+  account key, shown with a different prefix.
+- Addresses and keys for **consensus nodes**, which identify the validator nodes participating in consensus. They are
+  derived from the node's **`ed25519`** consensus key (`priv_validator_key.json`).
 
 |                    | Address bech32 Prefix | Pubkey bech32 Prefix | Curve           | Address byte length | Pubkey byte length |
 |--------------------|-----------------------|----------------------|-----------------|---------------------|--------------------|
-| Accounts           | `evmos`               | `evmospub`           | `eth_secp256k1` | `20`                | `33` (compressed)  |
-| Validator Operator | `evmosvaloper`        | `evmosvaloperpub`    | `eth_secp256k1` | `20`                | `33` (compressed)  |
-| Consensus Nodes    | `evmosvalcons`        | `evmosvalconspub`    | `ed25519`       | `20`                | `32`               |
+| Accounts           | `steem`               | `steempub`           | `eth_secp256k1` | `20`                | `33` (compressed)  |
+| Validator Operator | `steemvaloper`        | `steemvaloperpub`    | `eth_secp256k1` | `20`                | `33` (compressed)  |
+| Consensus Nodes    | `steemvalcons`        | `steemvalconspub`    | `ed25519`       | `20`                | `32`               |
 
 ### Address formats for clients
 
-`EthAccount` can be represented in both [Bech32](https://en.bitcoin.it/wiki/Bech32) (`evmos1...`)
-and hex (`0x...`) formats for Ethereum's Web3 tooling compatibility.
+An account can be shown in both [Bech32](https://en.bitcoin.it/wiki/Bech32) (`steem1...`)
+and hex (`0x...`) formats. Both encode the same 20 bytes.
 
-The Bech32 format is the default format for Cosmos-SDK queries and transactions through CLI and REST
-clients. The hex format on the other hand, is the Ethereum `common.Address` representation of a
-Cosmos `sdk.AccAddress`.
+The Bech32 format is the default for Cosmos SDK queries and transactions through the CLI and REST.
+The hex format is what Ethereum tools (MetaMask, ethers.js, the JSON-RPC API) use.
+Either one works as the destination of a bridge deposit or a name registration.
 
-- **Address (Bech32)**: `evmos1z3t55m0l9h0eupuz3dp5t5cypyv674jj7mz2jw`
-- **Address ([EIP55](https://eips.ethereum.org/EIPS/eip-55) Hex)**: `0x91defC7fE5603DFA8CC9B655cF5772459BF10c6f`
-- **Compressed Public Key**: `{"@type":"/ethermint.crypto.v1.ethsecp256k1.PubKey","key":"AsV5oddeB+hkByIJo/4lZiVUgXTzNfBPKC73cZ4K1YD2"}`
+For example, the `fee_collector` module account:
+
+- **Address (Bech32)**: `steem17xpfvakm2amg962yls6f84z3kell8c5lxvg9x8`
+- **Address (Hex)**: `0xF1829676DB577682E944FC3493D451B67FF3E29F`
 
 ### Address conversion
 
-The `evmosd debug addr <address>` can be used to convert an address between hex and bech32 formats. For example:
+`steemvmd debug addr <address>` converts an address between hex and bech32 formats. For example:
 
 ```bash title="Bech32"
- $ evmosd debug addr evmos1z3t55m0l9h0eupuz3dp5t5cypyv674jj7mz2jw
-  Address: [20 87 74 109 255 45 223 158 7 130 139 67 69 211 4 9 25 175 86 82]
-  Address (hex): 14574A6DFF2DDF9E07828B4345D3040919AF5652
-  Bech32 Acc: evmos1z3t55m0l9h0eupuz3dp5t5cypyv674jj7mz2jw
-  Bech32 Val: evmosvaloper1z3t55m0l9h0eupuz3dp5t5cypyv674jjn4d6nn
+$ steemvmd debug addr steem17xpfvakm2amg962yls6f84z3kell8c5lxvg9x8
+Address: [241 130 150 118 219 87 118 130 233 68 252 52 147 212 81 182 127 243 226 159]
+Address (hex): F1829676DB577682E944FC3493D451B67FF3E29F
+Bech32 Acc: steem17xpfvakm2amg962yls6f84z3kell8c5lxvg9x8
+Bech32 Val: steemvaloper17xpfvakm2amg962yls6f84z3kell8c5lvl8kay
+Bech32 Con: steemvalcons17xpfvakm2amg962yls6f84z3kell8c5lcv5239
 ```
 
 ```bash title="Hex"
- $ evmosd debug addr 14574A6DFF2DDF9E07828B4345D3040919AF5652
-  Address: [20 87 74 109 255 45 223 158 7 130 139 67 69 211 4 9 25 175 86 82]
-  Address (hex): 14574A6DFF2DDF9E07828B4345D3040919AF5652
-  Bech32 Acc: evmos1z3t55m0l9h0eupuz3dp5t5cypyv674jj7mz2jw
-  Bech32 Val: evmosvaloper1z3t55m0l9h0eupuz3dp5t5cypyv674jjn4d6nn
+$ steemvmd debug addr F1829676DB577682E944FC3493D451B67FF3E29F
+Address: [241 130 150 118 219 87 118 130 233 68 252 52 147 212 81 182 127 243 226 159]
+Address (hex): F1829676DB577682E944FC3493D451B67FF3E29F
+Bech32 Acc: steem17xpfvakm2amg962yls6f84z3kell8c5lxvg9x8
+Bech32 Val: steemvaloper17xpfvakm2amg962yls6f84z3kell8c5lvl8kay
+Bech32 Con: steemvalcons17xpfvakm2amg962yls6f84z3kell8c5lcv5239
 ```
+
+The EVM module's queries convert too (`steemvmd query evm bech32-to-0x <address>` and
+`steemvmd query evm 0x-to-bech32 <address>`), and so does the bech32 precompile at
+`0x0000000000000000000000000000000000000400` from Solidity.
 
 ### Key output
 
 :::tip
-The Cosmos SDK Keyring output (i.e `evmosd keys`) only supports addresses and public keys in Bech32 format.
+The keyring output (i.e. `steemvmd keys`) shows addresses and public keys in Bech32 format only.
 :::
 
-We can use the `keys show` command of `evmosd` with the flag `--bech <type> (acc|val|cons)` to
-obtain the addresses and keys as mentioned above,
+Use `steemvmd keys show` with the flag `--bech <type>` (`acc|val|cons`) to see the different address forms of a key:
 
 ```bash title="Accounts"
- $ evmosd keys show dev0 --bech acc
-- name: dev0
+$ steemvmd keys show dev0 --bech acc
+- address: steem1f6kjcv7ealkvjthrztxsn0ymasxynr2fx2uexl
+  name: dev0
+  pubkey: '{"@type":"/cosmos.evm.crypto.v1.ethsecp256k1.PubKey","key":"A5b1m8zdoS4xCrxm0GFaXYsxgyzCklj8GCeuT8WJrOpV"}'
   type: local
-  address: evmos1z3t55m0l9h0eupuz3dp5t5cypyv674jj7mz2jw
-  pubkey: '{"@type":"/ethermint.crypto.v1.ethsecp256k1.PubKey","key":"AsV5oddeB+hkByIJo/4lZiVUgXTzNfBPKC73cZ4K1YD2"}'
-  mnemonic: ""
 ```
 
 ```bash title="Validator"
- $ evmosd keys show dev0 --bech val
-- name: dev0
+$ steemvmd keys show dev0 --bech val
+- address: steemvaloper1f6kjcv7ealkvjthrztxsn0ymasxynr2fven2au
+  name: dev0
+  pubkey: '{"@type":"/cosmos.evm.crypto.v1.ethsecp256k1.PubKey","key":"A5b1m8zdoS4xCrxm0GFaXYsxgyzCklj8GCeuT8WJrOpV"}'
   type: local
-  address: evmosvaloper1z3t55m0l9h0eupuz3dp5t5cypyv674jjn4d6nn
-  pubkey: '{"@type":"/ethermint.crypto.v1.ethsecp256k1.PubKey","key":"AsV5oddeB+hkByIJo/4lZiVUgXTzNfBPKC73cZ4K1YD2"}'
-  mnemonic: ""
 ```
 
-```bash title="Consensus"
- $ evmosd keys show dev0 --bech cons
-- name: dev0
-  type: local
-  address: evmosvalcons1rllqa5d97n6zyjhy6cnscc7zu30zjn3f7wyj2n
-  pubkey: '{"@type":"/ethermint.crypto.v1.ethsecp256k1.PubKey","key":"A/fVLgIqiLykFQxum96JkSOoTemrXD0tFaFQ1B0cpB2c"}'
-  mnemonic: ""
-```
+`--bech cons` prints the same account key with the `steemvalcons` prefix. That is **not** your node's consensus
+address: the consensus key is the node's `ed25519` key. Show it with `steemvmd comet show-validator` and
+`steemvmd comet show-address` on the node.
 
 ## Querying an Account
 
-You can query an account address using the CLI, gRPC or
+You can query an account with the CLI, REST (or gRPC on your own node), or JSON-RPC.
 
 ### Command Line Interface
 
 ```bash
-# NOTE: the --output (-o) flag will define the output format in JSON or YAML (text)
-evmosd q auth account $(evmosd keys show dev0 -a) -o text
-
-'@type': /ethermint.types.v1.EthAccount
-base_account:
-account_number: "0"
-address: evmos1z3t55m0l9h0eupuz3dp5t5cypyv674jj7mz2jw
-pub_key:
-  '@type': /ethermint.crypto.v1.ethsecp256k1.PubKey
-  key: AsV5oddeB+hkByIJo/4lZiVUgXTzNfBPKC73cZ4K1YD2
-sequence: "1"
-code_hash: 0xc5d2460186f7233c927e7db2dcc703c0e500b653ca82273b7bfad8045d85a470
+$ steemvmd query auth account <steem1-address> --node https://rpc.steemvmscan.com:443
+account:
+  type: /cosmos.auth.v1beta1.BaseAccount
+  value:
+    account_number: "<number>"
+    address: <steem1-address>
+    public_key:
+      type: /cosmos.evm.crypto.v1.ethsecp256k1.PubKey
+      value:
+        key: <base64 compressed public key>
+    sequence: "<number of transactions sent>"
 ```
 
-### Cosmos gRPC and REST
+An account only has a `public_key` on-chain after it has sent its first transaction.
+For a module account, use `steemvmd query auth module-account <name>`.
 
-``` bash
+### Cosmos REST
+
+```bash
 # GET /cosmos/auth/v1beta1/accounts/{address}
-curl -X GET "http://localhost:10337/cosmos/auth/v1beta1/accounts/evmos14au322k9munkmx5wrchz9q30juf5wjgz2cfqku" -H "accept: application/json"
+curl -s "https://api.steemvmscan.com/cosmos/auth/v1beta1/accounts/<steem1-address>"
+
+# Balance, nonce and code hash of a 0x address, from the EVM module
+curl -s "https://api.steemvmscan.com/cosmos/evm/vm/v1/account/<0x-address>"
 ```
 
 ### JSON-RPC
 
-To retrieve the Ethereum hex address using Web3,
-use the JSON-RPC [`eth_accounts`](./../../develop/api/ethereum-json-rpc/methods#eth-accounts)
-or [`personal_listAccounts`](./../../develop/api/ethereum-json-rpc/methods#personal-listAccounts) endpoints:
+From Ethereum tooling, use the usual JSON-RPC methods such as
+[`eth_getBalance`](/develop/api/ethereum-json-rpc/methods) and `eth_getTransactionCount`:
 
 ```bash
-# query against a local node
-curl -X POST --data '{"jsonrpc":"2.0","method":"eth_accounts","params":[],"id":1}' -H "Content-Type: application/json" http://localhost:8545
-
-curl -X POST --data '{"jsonrpc":"2.0","method":"personal_listAccounts","params":[],"id":1}' -H "Content-Type: application/json" http://localhost:8545
+curl -s -X POST -H "Content-Type: application/json" \
+  --data '{"jsonrpc":"2.0","method":"eth_getBalance","params":["<0x-address>","latest"],"id":1}' \
+  https://evm.steemvmscan.com
 ```
+
+Balances are returned in `asteem` (wei-equivalent, 18 decimals).

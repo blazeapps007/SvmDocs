@@ -4,28 +4,31 @@ sidebar_position: 5
 
 # IBC Relayers
 
-Relayers read packets of data from one blockchain and communicate them
-to another blockchain, acting as a sort of decentralized postal service that allows two sovereign blockchains to send
-messages to each other. The process to enable this utilizes the Inter-Blockchain Communication (IBC) as a protocol.
-It allows independent blockchains to communicate with each other
-and exchange value, particularly tokens. IBC relayers are software programs that facilitate communication between two
-distinct blockchain networks that support IBC.
+Relayers read packets of data from one blockchain and deliver them to another, acting as a decentralized postal
+service that lets two sovereign blockchains send messages to each other. The protocol they carry is the
+[Inter-Blockchain Communication protocol](https://ibcprotocol.dev/) (IBC), which lets independent chains exchange
+value, particularly tokens. Relayers are permissionless: anyone can run one, and they cannot forge packets, because
+each chain verifies the other through a light client.
 
-![TAO-IBC](https://tutorials.cosmos.network/resized-images/600/academy/3-ibc/images/connectionstate.png)
+IBC has two layers. The transport, authentication and ordering layer (TAO) sets up **clients**, **connections** and
+**channels**: a client is a light client of the other chain, a connection pairs two clients, and a channel carries
+packets for one application between two modules. The application layer runs on top of TAO; the best-known
+application is ICS-20 fungible token transfer. Relayers open clients, connections and channels, and then relay
+packets and acknowledgements over them, updating the light clients as they go.
 
-Relayers can also open paths across chains, creating clients, connections, and channels. The
-IBC protocol consists of two layers: the TAO layer and the APP layer, built on top of TAO. The TAO layer, which is
-primarily responsible for the functionality of IBC, allows connected blockchains to send packets of information via
-dedicated channels, using smart contract modules that include a light client for trustlessly verifying that the
-state sent by the other blockchain is valid. The APP layer enables any application-layer protocol to be built to
-operate on top of TAO. IBC has been enabled on [54 networks](https://mapofzones.com/)
-over 60 million transactions currently executed using IBC per month. Relayers are critical to the functioning of
-the IBC protocol. They can
-handle large numbers of transactions at any given time, but congestion events can still occur. Relayer infrastructure
-is being scaled up regularly, but in the meantime, users can support relayers by delegating their tokens to the
-validators that also operate IBC relayers.
+## IBC on SteemVM
 
-Most relayers also operate validator nodes on one or more Cosmos
-ecosystem blockchains. The more support these relayers receive as validators, the more likely they will be
-encouraged to continue operating at a loss on their relayer nodes. Additionally, the knowledge that relayers
-are valued in such a way should encourage even more validators to set up relayer infrastructure of their own.
+SteemVM includes the IBC modules from ibc-go v11.2.0: IBC core, the `07-tendermint` and `06-solomachine` light
+clients, ICS-20 `transfer`, and interchain accounts. Two EVM precompiles expose IBC to Solidity: `ics20` at
+`0x0000000000000000000000000000000000000802` and `ics02` (light-client queries and updates) at
+`0x0000000000000000000000000000000000000807`.
+
+**No IBC clients, connections or channels have been opened on SteemVM mainnet yet**, so no relayer serves SteemVM
+today and IBC transfers are not possible. STEEM and SBD come from Steem through the attestation-based
+[Steem bridge](/protocol/modules/steembridge), which is not IBC: Steem is not a Cosmos chain and has no IBC light
+client. See [IBC Channels](../ibc-channels.md) to check the current state.
+
+Opening a path to another chain would take a relayer operator (for example with
+[Hermes](https://hermes.informal.systems/) or the [Go relayer](https://github.com/cosmos/relayer)) creating
+`07-tendermint` clients on both chains and then a connection and a `transfer` channel. Relayers pay transaction fees
+on both chains, so on SteemVM they need STEEM for gas at the 1 gwei floor.

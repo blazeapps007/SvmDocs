@@ -4,57 +4,43 @@ sidebar_position: 1
 
 # Run a Validator
 
-Learn how to run a validator node.
+Learn how to create, operate and maintain a SteemVM validator.
 
 ## Prerequisite Readings
 
 - [Validator Overview](./../)
-- [Validator Security](./../security/validator-security)
+- [Validator Security](./../security)
+- [Join Mainnet](./../mainnet)
 
 :::tip
 If you plan to use a Key Management System (KMS), you should go through these steps first:
-[Using a KMS](./../../validate/security/tendermint-kms).
+[Using a KMS](./../security/tendermint-kms).
 :::
 
-:::warning
-:warning: **WARNING**: Make sure your server **timezone configuration is UTC**.
-Having a different timezone configuration may cause a `LastResultsHash` mismatch error.
-This will take down your node!
-:::
+The commands on this page use the Docker Compose setup, where the node runs in the `steemvm-node` container and its
+home is `/root/.steemvm` inside the container (`~/.steemvm` on the host). On a bare-metal node, drop the
+`docker exec steemvm-node /root/go/bin/` prefix and use your own `--home`. Replace `<key-name>` with your local key
+name (the scripts name it after your Steem username).
 
 ## Create Your Validator
 
-Your node consensus public key (`evmosvalconspub...`) can be used to create a new validator by staking EVMOS tokens.
-You can find your validator pubkey by running:
+Creating a validator on SteemVM needs a Steem identity: your moniker must be your Steem username, that name must be
+ACTIVE-linked to your validator key's address, and `details` must carry the account's public keys. The
+[mainnet guide](./../mainnet) walks through it; `new-validator.sh` does all of it.
+
+Your node's consensus public key goes into `validator.json`:
 
 ```bash
-evmosd tendermint show-validator
+docker exec steemvm-node /root/go/bin/steemvmd comet show-validator --home /root/.steemvm
 ```
 
-:::danger
-🚨 **DANGER**: <u>Never</u> create your mainnet validator keys
-using a [`test`](./../../protocol/concepts/keyring#testing) keying backend.
-Doing so might result in a loss of funds by making your funds remotely accessible
-via the `eth_sendTransaction` JSON-RPC endpoint.
-
-Ref: [Security Advisory: Insecurely configured geth can make funds remotely accessible](https://blog.ethereum.org/2015/08/29/security-alert-insecurely-configured-geth-can-make-funds-remotely-accessible/)
-:::
-
-To create your validator on testnet, just use the following command:
+Then create the validator from `validator.json`:
 
 ```bash
-evmosd tx staking create-validator \
-  --amount=1000000atevmos \
-  --pubkey=$(evmosd tendermint show-validator) \
-  --moniker="choose a moniker" \
-  --chain-id=<chain_id> \
-  --commission-rate="0.05" \
-  --commission-max-rate="0.10" \
-  --commission-max-change-rate="0.01" \
-  --min-self-delegation="1000000" \
-  --gas="auto" \
-  --gas-prices="0.025atevmos" \
-  --from=<key_name>
+docker exec -it steemvm-node /root/go/bin/steemvmd tx staking create-validator /workspace/validator.json \
+  --from <key-name> --keyring-backend test --home /root/.steemvm \
+  --chain-id SteemVM-Manaslu-81630 --gas auto --gas-adjustment 1.5 \
+  --gas-prices 1000000000asteem -y
 ```
 
 :::tip
@@ -64,43 +50,43 @@ e.g. 1% to 2% is a 100% rate increase, but only 1 percentage point.
 :::
 
 :::tip
-`Min-self-delegation` is a strictly positive integer
-that represents the minimum amount of self-delegated voting power your validator must always have.
-A `min-self-delegation` of `1000000` means your validator will never have a self-delegation lower than `1 atevmos`.
+`min-self-delegation` is a strictly positive integer, in `asteem`, that represents the minimum amount of
+self-delegated stake your validator must always have. The scripts use `1`. If your self-delegation falls below it,
+the validator is jailed.
 :::
 
-You can confirm that you are in the validator set by using a third party explorer.
+## Add More Stake
+
+`create-validator` only creates a validator; running it again won't top up your stake. To raise your self-stake,
+delegate to your own validator from your operator key:
+
+```bash
+VALOPER=$(docker exec steemvm-node /root/go/bin/steemvmd keys show <key-name> --bech val -a \
+  --keyring-backend test --home /root/.steemvm)
+
+docker exec -it steemvm-node /root/go/bin/steemvmd tx staking delegate \
+  "$VALOPER" 100000000000000000000asteem \
+  --from <key-name> --keyring-backend test --home /root/.steemvm \
+  --chain-id SteemVM-Manaslu-81630 --gas auto --gas-adjustment 1.5 \
+  --gas-prices 1000000000asteem -y
+```
+
+`100000000000000000000asteem` is 100 STEEM (18 decimals). Delegating doesn't re-check your Steem identity. Bridge more
+STEEM in from Steem first if you need it (send it to `svm.bank` with your address as the memo).
 
 ## Edit Validator Description
 
-You can edit your validator's public description.
-This info is to identify your validator, and will be relied on by delegators to decide which validators to stake to.
-Make sure to provide input for every flag below.
-If a flag is not included in the command the field will default to empty
-(`--moniker` defaults to the machine name)
-if the field has never been set or remain the same if it has been set in the past.
-
-The <key_name> specifies which validator you are editing.
-If you choose to not include certain flags, remember that the --from flag must be included to identify the validator to update.
-
-The `--identity` can be used as to verify identity with systems like Keybase or UPort.
-When using with Keybase `--identity` should be populated with a 16-digit string that is generated
-with a [keybase.io](https://keybase.io) account.
-It's a cryptographically secure method of verifying your identity across multiple online networks.
-The Keybase API allows us to retrieve your Keybase avatar.
-This is how you can add a logo to your validator profile.
+You can edit your validator's commission and public description with `tx staking edit-validator`. The identity rule
+applies here too: an edit that leaves the moniker and `details` untouched is fine, but one that changes either to
+something that is not a valid, owned, ACTIVE Steem identity is rejected. You can't strip your identity after the fact.
 
 ```bash
-evmosd tx staking edit-validator
-  --moniker="choose a moniker" \
-  --website="https://evmos.org" \
-  --identity=6A0D65E29A4CBC8E \
-  --details="To infinity and beyond!" \
-  --chain-id=<chain_id> \
-  --gas="auto" \
-  --gas-prices="0.025atevmos" \
-  --from=<key_name> \
-  --commission-rate="0.10"
+docker exec -it steemvm-node /root/go/bin/steemvmd tx staking edit-validator \
+  --website="https://example.com" \
+  --commission-rate="0.10" \
+  --from <key-name> --keyring-backend test --home /root/.steemvm \
+  --chain-id SteemVM-Manaslu-81630 --gas auto --gas-adjustment 1.5 \
+  --gas-prices 1000000000asteem -y
 ```
 
 **Note**: The `commission-rate` value must adhere to the following invariants:
@@ -110,110 +96,127 @@ evmosd tx staking edit-validator
   % point change rate **per day**. In other words, a validator can only change
   its commission once per day and within `commission-max-change-rate` bounds.
 
+If you later link a different Steem account, re-register and confirm the new name first, then set both the new
+`--moniker` and the new account's `--details` (`owner=STM…;active=STM…;posting=STM…`) in one edit.
+
 ## View Validator Description
 
-View the validator's information with this command:
+View the validator's information with these commands:
 
 ```bash
-evmosd query staking validator <account_cosmos>
+docker exec -it steemvm-node /root/go/bin/steemvmd query staking validator <steemvaloper-address>
+docker exec -it steemvm-node /root/go/bin/steemvmd query steembridge validator-identity <steemvaloper-address>
 ```
+
+`validator-identity` reads back your recorded Steem identity; it also accepts a `steem1…` or `0x…` address.
 
 ## Track Validator Signing Information
 
-In order to keep track of a validator's signatures in the past you can do so by using the `signing-info` command:
+To keep track of a validator's signatures in the past, use the `signing-info` command:
 
 ```bash
-evmosd query slashing signing-info <validator-pubkey>\
-  --chain-id=<chain_id>
+docker exec -it steemvm-node /root/go/bin/steemvmd query slashing signing-info \
+  "$(docker exec steemvm-node /root/go/bin/steemvmd comet show-validator --home /root/.steemvm)"
 ```
 
 ## Unjail Validator
 
-When a validator is "jailed" for downtime, you must submit an `Unjail` transaction from the operator account
-in order to be able to get block proposer rewards again
-(depends on the zone fee distribution).
+A jailed validator is removed from the active set and earns nothing until it is unjailed. The repository's
+`unjail.sh` reads the jail type from the chain and sends an unjail only when it can succeed:
 
 ```bash
-evmosd tx slashing unjail \
-  --from=<key_name> \
-  --chain-id=<chain_id>
+git pull
+./unjail.sh --check          # why it is jailed, and when an unjail can succeed
+./unjail.sh                  # fix + unjail now if possible
+./unjail.sh --install-cron   # every 10 min: unjail as soon as possible, keep the oracle caught up
 ```
+
+| Jail type | What `unjail.sh` does |
+|---|---|
+| x/oracle (`bridge_duty_floor`, `price_duty_floor`, `below_min_valid`) | No lock time: fixes the oracle, catches its scan cursor up, then unjails |
+| Downtime (missed blocks) | Waits until `jailed_until` (10 minutes after the jail); the cron unjails then |
+| Self-delegation below `min_self_delegation` | Stops: delegate more first |
+| Tombstoned (double-sign) | Stops: permanent. Create a new validator with a new consensus key |
+
+The manual command is:
+
+```bash
+docker exec -it steemvm-node /root/go/bin/steemvmd tx slashing unjail \
+  --from <key-name> --keyring-backend test --home /root/.steemvm \
+  --chain-id SteemVM-Manaslu-81630 --gas auto --gas-adjustment 1.5 \
+  --gas-prices 1000000000asteem -y
+```
+
+Unjail only after fixing the cause. A node that has just restarted answers "validator still jailed" until it has
+committed a block, and an oracle that is hours behind on Steem gets the validator jailed again at the next oracle slash
+window.
 
 ## Confirm Your Validator is Running
 
-Your validator is active if the following command returns anything:
-
 ```bash
-evmosd query tendermint-validator-set | grep "$(evmosd tendermint show-address)"
+docker exec -it steemvm-node /root/go/bin/steemvmd query staking validator <steemvaloper-address>
 ```
 
-You should now see your validator in one of Evmos explorers.
-You are looking for the `bech32` encoded `address` in the `~/.evmosd/config/priv_validator.json` file.
+Your validator is active when it shows `status: BOND_STATUS_BONDED` and `jailed: false`. You can also find it on the
+explorer at <https://steemvmscan.com>.
 
 :::warning Note
-To be in the validator set, you need to have more total voting power than the 100th validator.
+To be in the active set, you need more total stake than the 100th validator (`max_validators` is 100).
 :::
 
 ## Halting Your Validator
 
-When attempting to perform routine maintenance or planning for an upcoming coordinated
-upgrade, it can be useful to have your validator systematically and gracefully halt.
-You can achieve this by either setting the `halt-height` to the height at which
-you want your node to shutdown or by passing the `--halt-height` flag to `evmosd`.
-The node will shutdown with a zero exit code at that given height after committing
+When performing routine maintenance or planning for an upcoming coordinated upgrade, it can be useful to have your
+node halt gracefully. Set `halt-height` in `app.toml` (or pass `--halt-height` to `steemvmd start`) to the height at
+which you want your node to shut down. The node will shut down with a zero exit code at that height after committing
 the block.
+
+For governance software upgrades you don't need this: cosmovisor switches binaries at the upgrade height by itself.
+See [Upgrades](./../upgrades).
 
 ## Common Problems
 
 ### Problem #1: My validator has `voting_power: 0`
 
-Your validator has become jailed.
-Validators get jailed, i.e. get removed from the active validator set,
-if they do not vote on `500` of the last `10000` blocks, or if they double sign.
+Your validator has been jailed. Validators are jailed if they sign fewer than 50 of the last 100 blocks, double-sign,
+fall below their `min_self_delegation`, or fail their oracle duty in an x/oracle slash window. Run `./unjail.sh
+--check` to see which.
 
-If you got jailed for downtime, you can get your voting power back to your validator.
-First, if `evmosd` is not running, start it up again:
-
-```bash
-evmosd start
-```
-
-Wait for your full node to catch up to the latest block.
-Then, you can [unjail your validator](#unjail-validator)
-
-Lastly, check your validator again to see if your voting power is back.
+If you were jailed for downtime, first make sure your node is running and has caught up:
 
 ```bash
-evmosd status
+docker compose up -d
+curl -s http://localhost:26657/status | grep catching_up
 ```
 
-You may notice that your voting power is less than it used to be.
-That's because you got slashed for downtime!
+Then [unjail your validator](#unjail-validator). Your stake may be lower than before: downtime slashes 1%.
 
-### Problem #2: My node crashes because of `too many open files`
+### Problem #2: The node won't start: `invalid config.toml:mempool.type`
 
-The default number of files Linux can open (per-process) is `1024`. `evmosd` is known to open more than `1024` files.
-This causes the process to crash.
-A quick fix is to run `ulimit -n 4096` (increase the number of open files allowed)
-and then restart the process with `evmosd start`.
-If you are using `systemd` or another process manager to launch `evmosd` this may require some configuration at that level.
-A sample `systemd` file to fix this issue is below:
+Your `config.toml` still has the CometBFT default `type = "flood"`. SteemVM needs `type = "app"`. Run
+`./new-validator.sh --fix-config`. See [Mempool](./mempool).
 
-```toml
-# /etc/systemd/system/evmosd.service
-[Unit]
-Description=Evmos Node
-After=network.target
+### Problem #3: `wrong Block.Header.AppHash` while syncing
 
+Your `genesis.json` doesn't match the network's, or your node home has stale state from a different genesis. Check
+`Instructions/genesis.json` against a live node's `/genesis`, then run `./reset.sh`. It wipes only the chain data,
+keeps every key, and state-syncs.
+
+### Problem #4: The oracle can't reach Steem
+
+Errors such as `invalid character '<'`, `history: Internal Error` or `Bad Cast` mean a Steem node is rate-limiting or
+blocking your server. Run `./fix-oracle.sh`. See [Run the oracle client](./../oracle#fixing-a-stuck-oracle).
+
+### Problem #5: My node crashes because of `too many open files`
+
+On a bare-metal node, the default number of files Linux allows a process to open (`1024`) can be too low. Raise it
+with `ulimit -n 4096` before starting, or with `LimitNOFILE` in your systemd unit:
+
+```ini
+# /etc/systemd/system/steemvmd.service
 [Service]
-Type=simple
-User=ubuntu
-WorkingDirectory=/home/ubuntu
-ExecStart=/home/ubuntu/go/bin/evmosd start
-Restart=on-failure
-RestartSec=3
-LimitNOFILE=4096
-
-[Install]
-WantedBy=multi-user.target
+LimitNOFILE=65535
 ```
+
+See [Automated Upgrades](./../upgrades/automated-upgrades) for a complete systemd unit that runs the node under
+cosmovisor.

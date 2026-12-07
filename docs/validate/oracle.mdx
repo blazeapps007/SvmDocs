@@ -1,0 +1,228 @@
+---
+sidebar_position: 3
+---
+
+# Run the Oracle Client
+
+import ProjectValue from '@site/src/components/ProjectValue';
+import Highlighter from '@site/src/components/Highlighter';
+
+Every bonded <ProjectValue keyword='name' /> validator runs an oracle client next to its node. The chain binary never
+submits bridge or price-feed transactions itself: the oracle client does, signed with the validator's own key. This
+page covers what the client does, how to configure and run it, and how to keep it healthy.
+
+## Duties
+
+One oracle client performs all three validator duties:
+
+| Duty | What the client does |
+|---|---|
+| **Bridge attestation** | Scans Steem for transfers to and from the `svm.bank` gateway and submits `MsgAttestDeposit`, `MsgSubmitNameRegistration` and `MsgAttestWithdrawalPayout`. An event resolves once validators holding at least 2/3 of bonded voting power attest the same facts |
+| **Price feed** | Runs the commit-reveal cycle of `x/oracle/data` (`MsgAggregateExchangeRatePrevote` / `MsgAggregateExchangeRateVote`) once per vote period of 600 blocks (about an hour) |
+| **svm.bank signer** | Co-signs the `@svm.bank` multisig on Steem: pays bridge-outs and keeps `svm.bank`'s signer weights equal to stake. See [The svm.bank multisig](./svm-bank-multisig) |
+
+The price feed reports four values:
+
+| Pair | Source |
+|---|---|
+| `STEEM/USD_External` | CoinMarketCap or CoinGecko, set by `ORACLE_PRICE_SOURCE` |
+| `SBD/USD_External` | CoinMarketCap or CoinGecko, set by `ORACLE_PRICE_SOURCE` |
+| `STEEM/SBD_Internal` | Steem's internal market (`condenser_api.get_ticker`) from the configured Steem RPC |
+| `Price_Feed` | Steem's witness median feed price (`condenser_api.get_feed_history`) from the configured Steem RPC |
+
+Validators don't have to agree on the price source: each picks one. At the end of each vote period the chain takes
+the power-weighted median of the revealed votes for each pair, provided validators holding at least 50% of bonded
+voting power voted (`vote_threshold`). The bridge, by contrast, needs 2/3.
+
+### Fees
+
+- **Bridge attestations are fee-exempt** for bonded validators, up to 100 per validator per block
+  (`app/ante_steembridge.go`).
+- **Price-feed transactions are not fee-exempt.** They pay the 1 gwei gas floor (`ORACLE_GAS_PRICES`, default
+  `1000000000asteem`), so the validator account needs a small liquid <Highlighter keyword="base_denom" /> balance.
+
+### The duty gate
+
+A client broadcasts nothing (no attestation, no prevote, no vote) unless its validator is bonded and not jailed. A
+jailed validator's client idles and resumes on its own after an unjail.
+
+## Choose a Client
+
+There are three interchangeable implementations of the same protocol. Pick the language you are comfortable
+operating:
+
+| Client | Compose profile | Image | Notes |
+|---|---|---|---|
+| Go | `go` | `steemblazer/steemvm-oracle-go:v0.0.9` | Reference implementation (`oracle/go`) |
+| Python | `python` | `steemblazer/steemvm-oracle-python:v0.0.9` | `oracle/python` |
+| JS / Node | `js` | `steemblazer/steemvm-oracle-js:v0.0.9` | `oracle/js` |
+
+All three pass the same shared test vectors and produce byte-identical `svm.bank` ballots, so a validator set can mix
+them freely.
+
+:::danger
+Run **exactly one** oracle client per validator. Two clients would race on the same signing key and scan cursor. The
+`svm.bank` signer also takes an exclusive lock on its state volume, so a second signer refuses to start.
+:::
+
+## Configure `oracle/.env`
+
+All three clients read the same `oracle/.env`. `new-validator.sh` and `reset.sh` write it for you. To write it by
+hand:
+
+```bash
+cp oracle/.env.example oracle/.env
+```
+
+The file holds two secrets: your **validator key** (the SteemVM account that signs attestations and price votes) and
+your Steem **active** key (for the `svm.bank` signer). It is in `.gitignore`; never commit it.
+
+Export the validator key from the node's keyring:
+
+```bash
+docker exec steemvm-node /root/go/bin/steemvmd keys unsafe-export-eth-key <key-name> \
+  --keyring-backend test --home /root/.steemvm
+```
+
+This prints the raw `eth_secp256k1` private key as 64 hex characters. Treat it like a password: it controls your
+validator account and its funds. Then edit `oracle/.env`:
+
+```bash
+ORACLE_PRIVATE_KEY=<the hex from above>      # or: ORACLE_MNEMONIC="word1 … word24"
+ORACLE_START_BLOCK=latest
+ORACLE_STEEM_RPC=https://api.steemit.com
+ORACLE_STEEM_RPCS=https://api.steemit.com,https://api.steemitdev.com,https://api.steem.fans,...
+
+# Price feed: "cmc" (default, needs ORACLE_CMC_API_KEY) or "coingecko" (key optional)
+ORACLE_PRICE_SOURCE=coingecko
+
+# svm.bank signer
+ORACLE_MULTISIG_ENABLED=true
+ORACLE_STEEM_ACTIVE_WIF=<your Steem ACTIVE private key>
+```
+
+Main settings:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `ORACLE_PRIVATE_KEY` / `ORACLE_MNEMONIC` | none | The validator's SteemVM key, exactly one of the two |
+| `ORACLE_START_BLOCK` | `latest` | Where a new client starts scanning Steem. Never below the chain's Steem anchor |
+| `ORACLE_STEEM_RPC` | `https://api.steemit.com` | Steem node |
+| `ORACLE_STEEM_RPCS` | none | More Steem nodes, comma-separated, your own first. Reads are spread over all of them and a failing node is skipped for a while |
+| `ORACLE_SBD_SYMBOL` | `SBD` | Set empty to attest STEEM only |
+| `ORACLE_GAS_PRICES` | `1000000000asteem` | Gas price for price-feed transactions |
+| `ORACLE_PRICE_SOURCE` | `cmc` | `cmc` or `coingecko` |
+| `ORACLE_CMC_API_KEY` | none | Required when the source is `cmc`. A missing key means missed price duty |
+| `ORACLE_COINGECKO_API_KEY` | none | Optional; the public endpoint works without a key at a lower rate limit |
+| `ORACLE_MULTISIG_ENABLED` | `false` | Turns on the `svm.bank` signer (the scripts set `true`) |
+| `ORACLE_STEEM_ACTIVE_WIF` | none | Your Steem active key. Required when the signer is on |
+| `ORACLE_MULTISIG_DRY_RUN` | `false` | Log every signer decision, publish nothing |
+
+The full list, including the signer's rules, is in
+[`oracle/.env.example`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/oracle/.env.example)
+and [`oracle/PROTOCOL.md`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/oracle/PROTOCOL.md)
+§11.7.
+
+:::danger
+**Only your Steem active key belongs in `oracle/.env`.** Never put your owner key, posting key or master password
+there. The client refuses to start if it finds one, if the active key doesn't belong to your validator's Steem account
+(its moniker), or if the active key is also one of the account's owner keys.
+:::
+
+## Start the Client
+
+From the repository root, bring up one profile:
+
+```bash
+docker compose --profile go up -d       # or: --profile python / --profile js
+docker compose logs -f oracle-go        # or oracle-python / oracle-js
+```
+
+The client reaches your node over the Compose network (`http://steemvm:26657` for the Go client, the REST API on
+`http://steemvm:1317` for Python and JS). It keeps its Steem scan cursor and signer state in the `oracle-data` volume,
+so after downtime it resumes where it stopped and attests what it missed.
+
+Before it attests anything, the client fetches the chain's Steem anchor block (`relayer_start_block`, Steem block
+111044119 on mainnet) from its Steem RPC and compares the block ID with the chain's `relayer_start_block_id`. If they
+differ it attests nothing and logs `steem anchor mismatch`. Nothing from Steem blocks before the anchor can ever be
+attested.
+
+## Health Checks
+
+Watch the client's log and the chain's view of your work:
+
+```bash
+# bridge
+docker exec -it steemvm-node /root/go/bin/steemvmd query steembridge pending-deposits
+docker exec -it steemvm-node /root/go/bin/steemvmd query steembridge bridge-statistics
+
+# price feed (validator = your steem1… account address)
+docker exec -it steemvm-node /root/go/bin/steemvmd query oracledata exchange-rates
+docker exec -it steemvm-node /root/go/bin/steemvmd query oracledata aggregate-vote <validator>
+```
+
+Things to check regularly:
+
+- the client's container is up (`docker ps`) and its log shows no repeated errors;
+- the validator account has some liquid STEEM for price-feed gas;
+- your Steem account has Resource Credits, because the `svm.bank` signer publishes its votes in your Steem account's
+  metadata;
+- your validator is bonded and not jailed (`steemvmd query staking validator <valoper>`).
+
+## Fixing a Stuck Oracle
+
+Errors such as `invalid character '<' looking for beginning of value`, `history: Internal Error`, `Bad Cast` or
+`oracle exited … ORACLE_START_BLOCK` mean a Steem node is rate-limiting or blocking your server, or doesn't serve
+account history. Run from the repository root:
+
+```bash
+git pull && ./fix-oracle.sh        # --dry-run shows what it would change
+```
+
+`fix-oracle.sh` finds which client you run, tests every known public Steem node from your server, writes the working
+ones to `ORACLE_STEEM_RPCS` (nodes that serve account history first, after backing up `oracle/.env`), pulls the
+client image and restarts only the oracle container. It then watches the log for a minute. Options: `--client
+go|python|js`, `--dry-run`, `--no-pull`.
+
+`update.sh` also moves your oracle to the current release's image and checks that it stays up for 20 seconds.
+
+## Slashing
+
+The `x/oracle` module keeps one combined miss counter per validator, fed by both duties, and evaluates it once per
+`slash_window`:
+
+- each duty that had something to do in the window (a price vote period, a finalized bridge event) contributes its
+  hit rate; price and bridge are weighted 0.5 each;
+- a price vote period is a hit only if your revealed vote includes **every** pair that finalized that period, each
+  within 2% (`reward_band`) of the median. A vote missing a pair, for example because the price API failed for SBD,
+  is a miss;
+- the validator is **slashed and jailed** if its combined score is below 50% (`below_min_valid`), or if it hit
+  **none** of an active duty (`price_duty_floor` or `bridge_duty_floor`), however well it did on the other.
+
+| Parameter | Value from v0.0.9 | Under proposal 1 (until v0.0.9) |
+|---|---|---|
+| `slash_window` | 14,400 blocks (about 1 day) | 100,800 blocks (about 7 days) |
+| `slash_fraction` | 1% | 0.1% |
+| `bridge_grace_blocks` | 100 (about 10 minutes) | not applied |
+
+From v0.0.9 a bridge event is scored `bridge_grace_blocks` after it finalizes, against the validators that were bonded
+when it finalized, so an attestation made shortly after the 2/3 threshold still counts. The v0.0.9 upgrade also clears
+all miss counts collected before it.
+
+An oracle jail has no lock time: you can unjail as soon as the oracle is fixed. The repository's `unjail.sh` checks
+why you are jailed, fixes the oracle, catches its scan cursor up and sends the unjail only when it can succeed:
+
+```bash
+./unjail.sh --check          # why it is jailed, and when an unjail can succeed
+./unjail.sh                  # fix + unjail now if possible
+./unjail.sh --install-cron   # every 10 min: unjail as soon as possible, keep the oracle caught up
+```
+
+See the [Validator FAQ](./setup-and-configuration/faq) for the other jail types.
+
+## Manual Commands
+
+Every duty has a `steemvmd tx` equivalent for debugging or a one-off attestation, for example
+`steemvmd tx steembridge attest-deposit` and `steemvmd tx oracledata aggregate-exchange-rate-prevote`. They are listed
+in [`Instructions/ORACLE_COMMANDS.md`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/Instructions/ORACLE_COMMANDS.md).
+Every field of an attestation must match Steem exactly, and memos must be copied verbatim.

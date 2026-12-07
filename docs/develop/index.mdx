@@ -2,35 +2,45 @@
 sidebar_position: 1
 ---
 
+import ProjectValue from '@site/src/components/ProjectValue';
+
 # Getting Started
 
-Looking to build a dApp on Evmos? Following this documentation and our academy
-you can learn how and become part of the rich ecosystem of EVM builders on
-Cosmos. Whether you are building new use cases on Evmos or porting an existing
-dApp from another chain, you'll want to check out the sections on
+This section covers how to connect to <ProjectValue keyword="name" />, deploy contracts and use the chain's
+Steem-specific features. It applies whether you are building a new dApp or porting one from another EVM chain.
 
-1. Building and deploying [EVM Smart Contracts](./develop/smart-contracts)
-2. Integrating [wallets](./develop/wallet-integration) (e.g. Keplr and MetaMask) into your Frontend
-4. Available developer [Tools](./tools/index.md)
+1. Connecting to [<ProjectValue keyword="name" /> mainnet](/develop/mainnet) and its
+   [public endpoints](/develop/api/networks)
+2. Building and deploying [EVM Smart Contracts](/develop/smart-contracts)
+3. Bridging [STEEM onto <ProjectValue keyword="name" />](/develop/get-steem) by bridging it from Steem
+4. Integrating [wallets](/develop/wallet-integration) (MetaMask and Keplr) into your frontend
+5. Developer [tools](/develop/tools)
 
-## Why develop dApps on Evmos?
+## Why build on SteemVM
 
-The Evmos Core Development Team is on a mission to provide the foundational tools necessary for building the cross-chain
-applications of the future, freeing developers from the confines of today’s siloed blockchains.
+Steem is a fast, fee-less social blockchain, but it has no virtual machine: you cannot write smart contracts against
+STEEM. <ProjectValue keyword="name" /> (Steem Virtual Machine) fills that gap. STEEM sent to the
+[`@svm.bank`](https://steemitwallet.com/@svm.bank) gateway account on Steem is attested by
+<ProjectValue keyword="name" />'s validators and minted 1:1 as <ProjectValue keyword="base_denom" />, the chain's native
+gas and staking token. SBD is bridged the same way, as <ProjectValue keyword="sbd_denom" />. From there it behaves like
+any EVM-native asset: send it from MetaMask, use it in Solidity contracts, stake it, or bridge it back out to Steem.
 
-Evmos focuses on cross-chain **innovation** so that developers can build entirely new dApp experiences for their users.
-Deploying smart contracts on Evmos is **easy**, as the Evmos blockchain is fully compatible with Ethereum and its rich
-ecosystem of robust tooling, wallets, explorers, a surplus of assets, and intelligent end-users. At the same time,
-Evmos allows developers to build **scalable** EVM dApp chains with the upcoming Evmos SDK and it hosts one of the
-most active community governance that seeks **fairness** across all key actors (users, builders, and validators).
+- **Ethereum-compatible.** The chain runs a full EVM ([cosmos/evm](https://github.com/cosmos/evm)
+  <ProjectValue keyword="cosmos_evm_version" />) with the standard Ethereum JSON-RPC, so Solidity, Hardhat, Foundry,
+  Remix, ethers.js and MetaMask work as they do on any EVM chain. The EVM chain ID is
+  <ProjectValue keyword="chain_id" /> (<ProjectValue keyword="chain_id_hex" />).
+- **Steem accounts are first-class.** A name service links a Steem username to a chain address, verified by validator
+  attestation and confirmed by the address owner. Contracts can resolve a Steem username on-chain through the
+  `steembridge` precompile. See [Steem integration](/develop/smart-contracts/steem-integration).
+- **On-chain Steem prices.** Validators run a commit-reveal price feed for STEEM/USD, SBD/USD, the STEEM/SBD internal
+  market and Steem's witness feed price, readable from Solidity. See [Oracles](/develop/oracles).
+- **Cosmos underneath.** <ProjectValue keyword="name" /> is a Cosmos SDK chain with CometBFT consensus. Precompiled
+  contracts let Solidity call into staking, distribution, governance, bank and IBC directly.
+- **Low, predictable fees.** The gas price floor is 1 gwei and blocks have no gas limit, so the base fee stays at the
+  floor. There is no inflation: every STEEM on the chain was bridged in from Steem.
 
-Evmos does this by leveraging the interoperability of the Cosmos Ecosystem and the market-dominating support for EVM
-development. This allows dApp developers to use Ethereum smart contracts to implement the business logic on-chain
-while having access to Cosmos chain functionalities, such as exchanging value with the rest of the Cosmos Ecosystem
-through the Inter Blockchain Communication Protocol (IBC).
+## Contributing
 
-## Contributors
-
-You can also contribute to the Evmos ecosystem without building a dApp. Head over to [tools](./tools/index.md) to learn
-how to contribute as a full-stack developer by building new dev tools or [protocol](../protocol) to help
-out building the core protocol.
+To work on the chain itself, see the [protocol](/protocol) docs and the
+[source repository](https://github.com/blazeapps007/SteemVirtualMachine-EVM). Compatible tooling is listed under
+[tools](/develop/tools).

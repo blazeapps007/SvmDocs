@@ -1,47 +1,61 @@
 import Swal from "sweetalert2";
 
+// SteemVM mainnet, as listed in the Keplr chain registry
+// (cosmos/SteemVM-Manaslu.json).
 export const chainConfig = {
   stakeCurrency: {
-    coinDenom: "TEVMOS",
-    coinMinimalDenom: "atevmos",
+    coinDenom: "STEEM",
+    coinMinimalDenom: "asteem",
     coinDecimals: 18,
+    coinGeckoId: "steem",
   },
   bech32Config: {
-    bech32PrefixAccAddr: "evmos",
-    bech32PrefixAccPub: "evmospub",
-    bech32PrefixValAddr: "evmosvaloper",
-    bech32PrefixValPub: "evmosvaloperpub",
-    bech32PrefixConsAddr: "evmosvalcons",
-    bech32PrefixConsPub: "evmosvalconspub",
+    bech32PrefixAccAddr: "steem",
+    bech32PrefixAccPub: "steempub",
+    bech32PrefixValAddr: "steemvaloper",
+    bech32PrefixValPub: "steemvaloperpub",
+    bech32PrefixConsAddr: "steemvalcons",
+    bech32PrefixConsPub: "steemvalconspub",
   },
   currencies: [
     {
-      coinDenom: "TEVMOS",
-      coinMinimalDenom: "atevmos",
+      coinDenom: "STEEM",
+      coinMinimalDenom: "asteem",
       coinDecimals: 18,
+      coinGeckoId: "steem",
+    },
+    {
+      coinDenom: "SBD",
+      coinMinimalDenom: "asbd",
+      coinDecimals: 18,
+      coinGeckoId: "steem-dollars",
     },
   ],
   feeCurrencies: [
     {
-      coinDenom: "TEVMOS",
-      coinMinimalDenom: "atevmos",
+      coinDenom: "STEEM",
+      coinMinimalDenom: "asteem",
       coinDecimals: 18,
+      coinGeckoId: "steem",
       gasPriceStep: {
-        low: 25000000000,
-        average: 25000000000,
-        high: 40000000000,
+        low: 1000000000,
+        average: 1250000000,
+        high: 1500000000,
       },
     },
   ],
   bip44: {
     coinType: 60,
   },
-  chainId: "evmos_9000-4",
-  chainName: "Evmos Testnet",
-  rpc: "https://tendermint.bd.evmos.dev:26657",
-  rest: "https://rest.bd.evmos.dev:1317",
-  beta: true,
-  features: ["ibc-transfer", "ibc-go", "eth-address-gen", "eth-key-sign"],
+  chainId: "SteemVM-Manaslu-81630",
+  chainName: "SteemVM",
+  rpc: "https://rpc.steemvmscan.com",
+  rest: "https://api.steemvmscan.com",
+  evm: {
+    chainId: 81630,
+    rpc: "https://evm.steemvmscan.com",
+  },
+  features: ["eth-address-gen", "eth-key-sign", "eth-secp256k1-cosmos"],
 };
 
 export const handler = async () => {
@@ -50,7 +64,7 @@ export const handler = async () => {
       await window.keplr.enable(chainConfig.chainId);
       Swal.fire({
         title: "Note",
-        text: `Testnet ${chainConfig.chainId} has already added`,
+        text: `${chainConfig.chainName} (${chainConfig.chainId}) is already added to Keplr`,
         icon: "info",
         confirmButtonText: "Awesome",
       });

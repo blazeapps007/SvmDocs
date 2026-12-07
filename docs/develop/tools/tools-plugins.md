@@ -4,39 +4,48 @@ sidebar_position: 4
 
 # Tools and IDE Plugins
 
+SteemVM is EVM-compatible, so the standard Ethereum development tools work with it. Point them at
+`https://evm.steemvmscan.com` (chain ID `81630`) for mainnet, or at `http://localhost:8545` for a
+[local node](/develop/testnet).
+
 ## Smart Contract Development Tools
 
-- [Remix](https://remix.ethereum.org/#optimize=false&runs=200&evmVersion=null&version=soljson-v0.8.17+commit.8df45f5f.js)
+- [Remix](https://remix.ethereum.org/)
 is a free, browser-based Integrated Development Environment (IDE)
-for writing, testing, and deploying smart contracts on the Ethereum blockchain.
-It is designed to make it easier for developers to get started with building decentralized applications (dapps)
+for writing, testing, and deploying smart contracts.
+It is designed to make it easier for developers to get started with building decentralized applications (dApps)
 by providing a simple and user-friendly interface for writing and deploying smart contracts.
 With Remix, you can write, test, and deploy smart contracts written in Solidity.
 It also includes debugging tools and a simulation environment
 for testing contracts before deploying them to the blockchain.
-The tool provides plugins as well.
-- [Truffle Suite](https://trufflesuite.com/docs/) contains a suite of comprehensive tools
-to streamline the process of building and testing smart contracts,
-and deploying them to any EVM network, like EVMOS network in Javascript/Typescript.
-The suite contains [Truffle](https://trufflesuite.com/docs/truffle/)
-to make compiling, testing, debugging, and deploying smart contract development.
-[Ganache](https://trufflesuite.com/docs/ganache/) provides easy and fast local blockchain development environment
-with UI and CLI functionalities.
-[Drizzle](https://trufflesuite.com/docs/drizzle/) packs frontend libraries
-that enables standard-compliant wallet connection, account,
-and contract state management through React components.
-- [Foundry](https://getfoundry.sh/) is RUST toolkit that enables fast, portable,
+To deploy to SteemVM, connect MetaMask to SteemVM and choose the injected provider (MetaMask) as the environment.
+- [Foundry](https://getfoundry.sh/) is a Rust toolkit that enables fast, portable,
 and modular application development for Ethereum and EVM-compatible chains.
-- [Hardhat](https://hardhat.org/) is a JS/TS library that allow comprehensive testing, development, and deploying smart contracts.
-Hardhat contains many [plugins](https://hardhat.org/hardhat-runner/plugins) to aid further developments.
+It includes `forge` (build, test, deploy), `cast` (talk to any JSON-RPC, e.g.
+`cast chain-id --rpc-url https://evm.steemvmscan.com` prints `81630`) and `anvil` (a local EVM).
+- [Hardhat](https://hardhat.org/) is a JS/TS development environment for testing, developing, and deploying smart
+contracts. Hardhat has many [plugins](https://hardhat.org/hardhat-runner/plugins) to aid further development,
+including contract verification on SteemVM's explorer (see [Contract Verification](./contract-verifications.md)).
+
+:::note
+Local EVMs such as Hardhat Network and `anvil` do not include SteemVM's precompiles (bridge, name service, price
+feed, staking, governance). Test contracts that call them on a local SteemVM node.
+:::
 
 ## Open Sourced Contracts
 
-- [OpenZeppelin](https://www.openzeppelin.com/contracts) contains battle-tested libraries of smart contracts
+- [OpenZeppelin Contracts](https://www.openzeppelin.com/contracts) contains battle-tested libraries of smart contracts
 for Ethereum-compatible chains and includes the most used ERC standards.
+- SteemVM's precompile interfaces are Solidity files in the SteemVM repository, ready to import:
+[`ISteemBridge.sol`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/precompiles/steembridge/ISteemBridge.sol)
+(bridge and name service, `0x…0900`) and
+[`IOracleData.sol`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/precompiles/oracledata/IOracleData.sol)
+(price feed, `0x…0902`). The standard Cosmos precompile interfaces (staking, distribution, bank, gov, ...) come from
+[cosmos/evm](https://github.com/cosmos/evm/tree/main/precompiles).
+See the [list of precompiles](/develop/smart-contracts/list-precompiles).
 
 ## IDE
 
-- [Truffle for VSCode](https://trufflesuite.com/docs/vscode-ext/) is a Visual Studio Code extension
-that simplifies how you create, build, debug,
-and deploy smart contracts on Ethereum and EVM-compatible blockchains.
+- [Solidity by Nomic Foundation](https://marketplace.visualstudio.com/items?itemName=NomicFoundation.hardhat-solidity)
+is a Visual Studio Code extension for Solidity with syntax highlighting, code completion, navigation and
+inline compiler errors, with special support for Hardhat projects.

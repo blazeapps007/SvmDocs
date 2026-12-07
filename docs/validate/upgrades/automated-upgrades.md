@@ -4,160 +4,216 @@ sidebar_position: 3
 
 # Automated Upgrades
 
-We highly recommend validators use Cosmovisor to run their nodes.
-This will make low-downtime upgrades smoother,
-as validators don't have to [manually upgrade](./manual-upgrades) binaries during the upgrade.
-Instead, users can [pre-install](#manual-download) new binaries
-and Cosmovisor will automatically update them based on on-chain Software Upgrade proposals.
+SteemVM nodes run under Cosmovisor. This makes low-downtime upgrades smooth: validators don't have to
+[manually upgrade](./manual-upgrades) binaries at the upgrade height. Instead, they stage the new binary ahead of time
+and Cosmovisor switches to it based on the on-chain software upgrade plan.
 
->[`cosmovisor`](https://docs.cosmos.network/main/tooling/cosmovisor) is a small process manager
-for Cosmos SDK application binaries that monitors the governance module for incoming chain upgrade proposals.
-If it sees a proposal that gets approved,
-cosmovisor can automatically download the new binary,
-stop the current binary,
-switch from the old binary to the new one,
-and finally restart the node with the new binary.
+>[`cosmovisor`](https://docs.cosmos.network/sdk/v0.53/build/tooling/cosmovisor) is a small process manager
+for Cosmos SDK application binaries that monitors the node for a scheduled upgrade.
+When the chain reaches the upgrade height and the node halts,
+cosmovisor switches from the old binary to the staged one
+and restarts the node with the new binary.
 
-## Prerequisites
+SteemVM never lets cosmovisor download binaries (`DAEMON_ALLOW_DOWNLOAD_BINARIES=false`): the new binary is always
+staged by the operator, normally with `update.sh`.
 
-- [Install Cosmovisor](https://docs.cosmos.network/main/tooling/cosmovisor#installation)
+## With Docker Compose (recommended)
 
-## 1. Setup Cosmovisor
+The `steemvm` service in `docker-compose.yml` already runs the node under cosmovisor (v1.7.3) with:
 
-Set up the Cosmovisor environment variables.
-We recommend setting these in your `.profile` so it is automatically set in every session.
-
-```bash
-echo "# Setup Cosmovisor" >> ~/.profile
-echo "export DAEMON_NAME=evmosd" >> ~/.profile
-echo "export DAEMON_HOME=$HOME/.evmosd" >> ~/.profile
-source ~/.profile
+```yaml
+environment:
+  DAEMON_HOME: /root/.steemvm
+  DAEMON_NAME: steemvmd
+  DAEMON_RESTART_AFTER_UPGRADE: "true"
+  DAEMON_ALLOW_DOWNLOAD_BINARIES: "false"
+  UNSAFE_SKIP_BACKUP: "true"
 ```
 
-After this, you must make the necessary folders for `cosmosvisor` in your `DAEMON_HOME` directory (`~/.evmosd`)
-and copy over the current binary.
-
-```bash
-mkdir -p ~/.evmosd/cosmovisor
-mkdir -p ~/.evmosd/cosmovisor/genesis
-mkdir -p ~/.evmosd/cosmovisor/genesis/bin
-mkdir -p ~/.evmosd/cosmovisor/upgrades
-
-cp $GOPATH/bin/evmosd ~/.evmosd/cosmovisor/genesis/bin
-```
-
-To check that you did this correctly, ensure your versions of `cosmovisor` and `evmosd` are the same:
-
-```bash
-cosmovisor run version
-evmosd version
-```
-
-## 2. Download the Evmos release
-
-### Manual Download
-
-Cosmovisor will continually poll the `$DAEMON_HOME/data/upgrade-info.json` for new upgrade instructions.
-When an upgrade is [released](https://github.com/evmos/evmos/releases), node operators need to:
-
-1. Download (**NOT INSTALL**) the binary for the new release
-2. Place it under `$DAEMON_HOME/cosmovisor/upgrades/<name>/bin`,
-where `<name>` is the URI-encoded name of the upgrade as specified in the Software Upgrade Plan.
-
-**Example**: for a `Plan` with name `v3.0.0` with the following `upgrade-info.json`:
-
-```json
-{
-    "binaries": {
-        "darwin/arm64": "https://github.com/evmos/evmos/releases/download/v3.0.0/evmos_3.0.0_Darwin_arm64.tar.gz",
-        "darwin/x86_64": "https://github.com/evmos/evmos/releases/download/v3.0.0/evmos_3.0.0_Darwin_x86_64.tar.gz",
-        "linux/arm64": "https://github.com/evmos/evmos/releases/download/v3.0.0/evmos_3.0.0_Linux_arm64.tar.gz",
-        "linux/amd64": "https://github.com/evmos/evmos/releases/download/v3.0.0/evmos_3.0.0_Linux_amd64.tar.gz",
-        "windows/x86_64": "https://github.com/evmos/evmos/releases/download/v3.0.0/evmos_3.0.0_Windows_x86_64.zip"
-    }
-}
-```
-
-Your `cosmovisor/` directory should look like this:
+The cosmovisor directory lives in the node home, `~/.steemvm/cosmovisor` on the host:
 
 ```shell
 cosmovisor/
-├── current/   # either genesis or upgrades/<name>
+├── current -> genesis or upgrades/<name>
 ├── genesis
 │   └── bin
-│       └── evmosd
+│       └── steemvmd      # the version the node started on (v0.0.8 on mainnet)
 └── upgrades
-    └── v3.0.0
-        ├── bin
-        │   └── evmosd
-        └── upgrade-info.json
+    └── v0.0.9
+        └── bin
+            └── steemvmd  # staged by update.sh
 ```
 
-### Automatic Download
+### Stage an upgrade with `update.sh`
 
-:::warning
-**NOTE**: Auto-download doesn't verify in advance if a binary is available.
-If there will be any issue with downloading a binary,
-`cosmovisor` will stop and won't restart and the chain (which could lead it to a halt).
+From the repository root:
+
+```bash
+./update.sh                       # pull this checkout, stage what the chain has scheduled
+./update.sh release/vX.Y.Z        # check out a release branch first
+./update.sh --stage vX.Y.Z        # stage a version before its proposal has passed
+```
+
+A plain `./update.sh` never resets or re-syncs. It:
+
+1. pulls the checkout (scripts, `docker-compose.yml`, docs);
+2. asks your node whether an upgrade is scheduled. If one is (say `v0.0.9` at height H), it pulls
+   `steemblazer/steemvmd:v0.0.9`, checks that the binary reports that version, copies it into
+   `cosmovisor/upgrades/v0.0.9/bin` through a throwaway container (the running node isn't touched), checks that it
+   runs in your node's image, and prints how many blocks remain;
+3. if your node already **halted** at an upgrade height without the binary, stages it, points cosmovisor at it and
+   restarts the node once. The node carries on from where it stopped. Unjail afterwards if it was jailed;
+4. moves your oracle client (go, python or js) to the release's image straight away. The oracle isn't part of
+   consensus, so it doesn't wait for the height, and each release's oracle works with the chain both before and after
+   the upgrade. It checks that the oracle stays up for 20 seconds and shows its last log lines if not. It never starts
+   an oracle you stopped yourself;
+5. refreshes the node image only when that image is a rebuild of the version your node already runs.
+
+Run it any time between the proposal passing and the upgrade height; running it again is harmless. `--stage vX.Y.Z`
+lets you stage as soon as a release is announced: cosmovisor only uses it if a plan with exactly that name reaches its
+height.
+
+:::danger
+Don't switch the node container to a newer image yourself before the upgrade height, and keep
+`docker-compose.yml`'s image tags as shipped. Pinning `STEEMVM_IMAGE` or an oracle image in the repo-root `.env`
+overrides every later release, so the scripts comment such pins out. From v0.0.9 the image's entrypoint refuses to run
+a newer binary early on a node with chain state and only stages it, but older images would run it, and the node would
+halt with `BINARY UPDATED BEFORE TRIGGER`.
 :::
 
-It is possible to have Cosmovisor
-[automatically download](https://docs.cosmos.network/main/tooling/cosmovisor#auto-download) the new binary.
-Validators can use the automatic download option to prevent unnecessary downtime during the upgrade process.
-This option will automatically restart the chain with the upgrade binary
-once the chain has halted at the proposed `upgrade-height`.
-The major benefit of this option is that validators can prepare the upgrade binary in advance
-and then relax at the time of the upgrade.
+### Upgrading from v0.0.8 to v0.0.9
 
-To set the auto-download use set the following environment variable:
+v0.0.9 is mainnet's first in-place upgrade. It will be proposed as governance **proposal #3**, which sets the upgrade
+height; until then no plan is scheduled. You can stage it now:
 
 ```bash
-echo "export DAEMON_ALLOW_DOWNLOAD_BINARIES=true" >> ~/.profile
+git fetch origin
+git checkout release/v0.0.9
+./update.sh --stage v0.0.9
 ```
 
-## 3. Start your node
+:::warning
+**Switch branches with `git checkout` first**, then run the new script. Don't pass the branch to v0.0.8's own
+`./update.sh` (`./update.sh release/v0.0.9`): that older script finds no `stage-v0.0.9` service and falls back to
+resetting and re-syncing your node.
+:::
 
-Now that everything is set up and ready to go, you can start your node.
+Your node keeps running v0.0.8 and switches to v0.0.9 by itself at the height. Your oracle moves to the v0.0.9 client
+right away; it works with both versions.
+
+### Only for a broken node: `--resync`
+
+`./update.sh --resync` is for corrupt data, an app hash mismatch, or a node too far behind to catch up from peers. A
+node that was simply stopped, even for days, catches up by itself once started. `--resync` asks you to type `RESYNC`,
+then wipes chain data (keys and config are kept), points cosmovisor at the binary the chain runs today, state-syncs
+from <https://rpc.steemvmscan.com>, and unjails if needed. `--reset` is the old name for the same thing.
+
+## Without Docker
+
+### 1. Install Cosmovisor
 
 ```bash
-cosmovisor run start
+go install cosmossdk.io/tools/cosmovisor/cmd/cosmovisor@v1.7.3
 ```
 
-You will need some way to keep the process always running. If you're on linux, you can do this by creating a service.
+### 2. Set up Cosmovisor
+
+Set the environment variables cosmovisor needs. We recommend setting these in your `.profile` (and in your systemd
+unit, below):
 
 ```bash
-sudo tee /etc/systemd/system/evmosd.service > /dev/null <<EOF
+echo "# Setup Cosmovisor" >> ~/.profile
+echo "export DAEMON_NAME=steemvmd" >> ~/.profile
+echo "export DAEMON_HOME=$HOME/.steemvm" >> ~/.profile
+echo "export DAEMON_RESTART_AFTER_UPGRADE=true" >> ~/.profile
+echo "export DAEMON_ALLOW_DOWNLOAD_BINARIES=false" >> ~/.profile
+echo "export UNSAFE_SKIP_BACKUP=true" >> ~/.profile
+source ~/.profile
+```
+
+`UNSAFE_SKIP_BACKUP=true` (the same as the Docker setup) skips cosmovisor's data backup at the upgrade height. Set it
+to `false` if you want cosmovisor to back up `data/` before upgrading, at the cost of a longer halt and the disk space.
+
+Point cosmovisor's `genesis/bin` at the binary you run now:
+
+```bash
+cosmovisor init "$(which steemvmd)"
+```
+
+Check that cosmovisor runs the same version:
+
+```bash
+cosmovisor run version
+steemvmd version
+```
+
+### 3. Start your node
+
+```bash
+cosmovisor run start --home $HOME/.steemvm
+```
+
+You will need some way to keep the process always running. On Linux, create a service:
+
+```bash
+sudo tee /etc/systemd/system/steemvmd.service > /dev/null <<EOF
 [Unit]
-Description=Evmos Daemon
+Description=SteemVM node (cosmovisor)
 After=network-online.target
 
 [Service]
 User=$USER
-ExecStart=$(which cosmovisor) start
-Restart=always
-RestartSec=3
-LimitNOFILE=infinity
+ExecStart=$(which cosmovisor) run start --home $HOME/.steemvm
+Restart=on-failure
+RestartSec=5
+LimitNOFILE=65535
 
-Environment="DAEMON_HOME=$HOME/.evmosd"
-Environment="DAEMON_NAME=evmosd"
-Environment="DAEMON_ALLOW_DOWNLOAD_BINARIES=false"
+Environment="DAEMON_HOME=$HOME/.steemvm"
+Environment="DAEMON_NAME=steemvmd"
 Environment="DAEMON_RESTART_AFTER_UPGRADE=true"
+Environment="DAEMON_ALLOW_DOWNLOAD_BINARIES=false"
+Environment="UNSAFE_SKIP_BACKUP=true"
 
 [Install]
 WantedBy=multi-user.target
 EOF
 ```
 
-Then update and start the node
+Then update and start the node:
 
 ```bash
-sudo -S systemctl daemon-reload
-sudo -S systemctl enable evmosd
-sudo -S systemctl start evmosd
+sudo systemctl daemon-reload
+sudo systemctl enable steemvmd
+sudo systemctl start steemvmd
 ```
 
 You can check the status with:
 
 ```bash
-systemctl status evmosd
+systemctl status steemvmd
+journalctl -u steemvmd -f
 ```
+
+### 4. Stage each upgrade
+
+Run `./update.sh --bare-metal` from the repository root (it is detected automatically when cosmovisor or steemvmd runs
+on the host). It reads the scheduled plan from your node, builds that version from source (`make install` of the tag
+`vX.Y.Z` or the `release/vX.Y.Z` branch) into a scratch directory, and copies it into
+`$DAEMON_HOME/cosmovisor/upgrades/vX.Y.Z/bin`. The binary you are running is never overwritten.
+
+By hand:
+
+```bash
+git fetch origin && git checkout release/vX.Y.Z
+make install
+steemvmd version      # must print X.Y.Z
+mkdir -p "$DAEMON_HOME/cosmovisor/upgrades/vX.Y.Z/bin"
+cp "$(go env GOPATH)/bin/steemvmd" "$DAEMON_HOME/cosmovisor/upgrades/vX.Y.Z/bin/steemvmd"
+```
+
+:::warning
+`make install` overwrites the `steemvmd` in your `GOBIN`. That is fine if cosmovisor runs its own copy in
+`cosmovisor/genesis/bin` (as `cosmovisor init` sets up), but don't restart the node with the new binary before the
+height. The upgrade slot's name must exactly match the plan name. Build with `make install`, not `ignite chain build`:
+only the Makefile stamps the fixed version cosmovisor and the plan name rely on.
+:::

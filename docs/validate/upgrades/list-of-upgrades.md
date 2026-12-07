@@ -4,84 +4,64 @@ sidebar_position: 1
 
 # List of Upgrades
 
-Check the details and requirements for each mainnet and testnet upgrade.
+Check the details and requirements for each mainnet upgrade.
 
-#### Mainnet
+#### Mainnet (`SteemVM-Manaslu-81630`)
 
-| Version                                                                  | Planned | Breaking | Data Reset | Manual Upgrade Only | Upgrade Height                                              |
-|--------------------------------------------------------------------------|:-------:|:--------:|:----------:|:-------------------:|-------------------------------------------------------------|
-| [`v18.1.0`](https://github.com/evmos/evmos/releases/tag/v18.1.0)         |    ✅    |    ✅     |     ❌      |          ❌          | [21,209,000](https://www.mintscan.io/evmos/blocks/21209000) |
-| [`v18.0.1`](https://github.com/evmos/evmos/releases/tag/v18.0.1)         |    ❌    |    ❌     |     ❌      |          ❌          |                                                             |
-| [`v18.0.0`](https://github.com/evmos/evmos/releases/tag/v18.0.0)         |    ✅    |    ✅     |     ❌      |          ❌          | [20,396,852](https://www.mintscan.io/evmos/blocks/20396852) |
-| [`v17.0.1`](https://github.com/evmos/evmos/releases/tag/v17.0.1)         |    ❌    |    ❌     |     ❌      |          ❌          |                                                             |
-| [`v17.0.0`](https://github.com/evmos/evmos/releases/tag/v17.0.0)         |    ✅    |    ✅     |     ❌      |          ❌          | [20,101,000](https://www.mintscan.io/evmos/blocks/20101000) |
-| [`v16.0.2`](https://github.com/evmos/evmos/releases/tag/v16.0.2)         |    ✅    |    ❌     |     ❌      |          ❌          | [18,295,000](https://www.mintscan.io/evmos/blocks/18295000) |
-| [`v16.0.1`](https://github.com/evmos/evmos/releases/tag/v16.0.1)         |    ✅    |    ❌     |     ❌      |          ❌          | [18,295,000](https://www.mintscan.io/evmos/blocks/18295000) |
-| [`v16.0.0`](https://github.com/evmos/evmos/releases/tag/v16.0.0)         |    ✅    |    ✅     |     ❌      |          ❌          | [18,295,000](https://www.mintscan.io/evmos/blocks/18295000) |
-| [`v15.0.0`](https://github.com/evmos/evmos/releases/tag/v15.0.0)         |    ✅    |    ✅     |     ❌      |          ❌          | [16,946,771](https://www.mintscan.io/evmos/blocks/16946771) |
-| [`v14.1.0`](https://github.com/evmos/evmos/releases/tag/v14.1.0)         |    ✅    |    ✅     |     ❌      |          ❌          | [16,105,000](https://www.mintscan.io/evmos/blocks/16105000) |
-| [`v13.0.2`](https://github.com/evmos/evmos/releases/tag/v13.0.2)         |    ✅    |    ✅     |     ❌      |          ❌          | [14,538,200](https://www.mintscan.io/evmos/blocks/14538200) |
-| [`v12.1.6`](https://github.com/evmos/evmos/releases/tag/v12.1.6)         |    ❌    |    ❌     |     ❌      |          ❌          |                                                             |
-| [`v12.1.5`](https://github.com/evmos/evmos/releases/tag/v12.1.5)         |    ❌    |    ❌     |     ❌      |          ❌          |                                                             |
-| [`v12.1.4`](https://github.com/evmos/evmos/releases/tag/v12.1.4)         |    ❌    |    ❌     |     ❌      |          ❌          |                                                             |
-| [`v12.1.3`](https://github.com/evmos/evmos/releases/tag/v12.1.3)         |    ❌    |    ❌     |     ❌      |          ❌          |                                                             |
-| [`v12.1.2`](https://github.com/evmos/evmos/releases/tag/v12.1.2)         |    ❌    |    ❌     |     ❌      |          ❌          |                                                             |
-| [`v12.1.1`](https://github.com/evmos/evmos/releases/tag/v12.1.1)         |    ❌    |    ❌     |     ❌      |          ❌          |                                                             |
-| [`v12.1.0`](https://github.com/evmos/evmos/releases/tag/v12.1.0)         |    ✅    |    ✅     |     ❌      |          ❌          | [12,303,000](https://www.mintscan.io/evmos/blocks/12303000) |
-| [`v11.0.2`](https://github.com/evmos/evmos/releases/tag/v11.0.2)         |    ❌    |    ❌     |     ❌      |          ❌          |                                                             |
-| [`v11.0.1`](https://github.com/evmos/evmos/releases/tag/v11.0.1)         |    ❌    |    ❌     |     ❌      |          ❌          |                                                             |
-| [`v11.0.0`](https://github.com/evmos/evmos/releases/tag/v11.0.0)         |    ✅    |    ✅     |     ❌      |          ❌          | [10,561,414](https://www.mintscan.io/evmos/blocks/10561414) |
-| [`v10.0.1`](https://github.com/evmos/evmos/releases/tag/v10.0.1)         |    ❌    |    ❌     |     ❌      |          ❌          |                                                             |
-| [`v10.0.0`](https://github.com/evmos/evmos/releases/tag/v10.0.0)         |    ✅    |    ✅     |     ❌      |          ❌          | [9,495,000](https://www.mintscan.io/evmos/blocks/9495000)   |
-| [`v9.1.0`](https://github.com/evmos/evmos/releases/tag/v9.1.0)           |    ✅    |    ✅     |     ❌      |          ❌          | [6,654,000](https://www.mintscan.io/evmos/blocks/6654000)   |
-| [`v8.2.0`](https://github.com/evmos/evmos/releases/tag/v8.2.0)           |    ✅    |    ✅     |     ❌      |          ✅          | [4,888,000](https://www.mintscan.io/evmos/blocks/4888000)   |
-| [`v8.1.0`](https://github.com/evmos/evmos/releases/tag/v8.1.0)           |    ✅    |    ✅     |     ❌      |          ❌          | [4,655,500](https://www.mintscan.io/evmos/blocks/4655500)   |
-| [`v7.0.0`](https://github.com/evmos/evmos/releases/tag/v7.0.0)           |    ✅    |    ✅     |     ❌      |          ✅          | [2,476,000](https://www.mintscan.io/evmos/blocks/2476000)   |
-| [`v6.0.2`](https://github.com/evmos/evmos/releases/tag/v6.0.2)           |    ✅    |    ❌     |     ❌      |          ✅          |                                                             |
-| [`v6.0.1`](https://github.com/evmos/evmos/releases/tag/v6.0.1)           |    ✅    |    ✅     |     ❌      |          ❌          | [1,042,000](https://www.mintscan.io/evmos/blocks/1042000)   |
-| [`v5.0.0`](https://github.com/evmos/evmos/releases/tag/v5.0.0)           |    ✅    |    ✅     |     ❌      |          ❌          | [837,500](https://www.mintscan.io/evmos/blocks/837500)      |
-| [`v4.0.1`](https://github.com/evmos/evmos/releases/tag/v4.0.1)           |    ❌    |    ✅     |     ❌      |          ❌          | [257,850](https://www.mintscan.io/evmos/blocks/257850)      |
-| [`v3.0.0`](https://github.com/evmos/evmos/releases/tag/v3.0.0)           |    ❌    |    ✅     |     ✅      |          ✅          | [58,701](https://www.mintscan.io/evmos/blocks/58701)        |
-| [`v2.0.1`](https://github.com/evmos/evmos/releases/tag/v2.0.1)           |    ❌    |    ❌     |     ❌      |          ❌          | [58,700](https://www.mintscan.io/evmos/blocks/58700)        |
-| [`v2.0.0`](https://github.com/evmos/evmos/releases/tag/v2.0.0)           |    ✅    |    ✅     |     ❌      |          ❌          | [58,700](https://www.mintscan.io/evmos/blocks/58700)        |
-| [`v1.0.0`](https://github.com/evmos/evmos/releases/tag/v1.0.0) (genesis) |  `N/A`  |  `N/A`   |   `N/A`    |          ❌          | [1](https://www.mintscan.io/evmos/blocks/1)                 |
+| Version | Planned | Breaking | Data Reset | Manual Upgrade Only | Upgrade Height |
+|---------|:-------:|:--------:|:----------:|:-------------------:|----------------|
+| [`v0.0.9`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/tree/release/v0.0.9) | Yes | Yes | No | No | Pending: to be proposed as governance proposal #3, which sets the height |
+| [`v0.0.8`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/tree/release/v0.0.8) | — | — | — | — | Genesis (mainnet launched fresh on this version) |
 
-#### Testnet
+SteemVM has no public testnet.
 
-| Version                                                                              | Planned | Breaking | Data Reset | Manual Upgrade Only | Upgrade Height                                                          |
-|--------------------------------------------------------------------------------------|:-------:|:--------:|:----------:|:-------------------:|-------------------------------------------------------------------------|
-| [`v18.0.0`](https://github.com/evmos/evmos/releases/tag/v18.0.0)                     |    ✅    |    ✅     |     ❌      |          ❌          | [22,933,646](https://testnet.mintscan.io/evmos-testnet/blocks/22933646) |
-| [`v17.0.0`](https://github.com/evmos/evmos/releases/tag/v17.0.0)                     |    ✅    |    ✅     |     ❌      |          ❌          | [22,541,000](https://testnet.mintscan.io/evmos-testnet/blocks/22541000) |
-| [`v16.0.0-rc5`](https://github.com/evmos/evmos/releases/tag/v16.0.0-rc5)             |    ✅    |    ✅     |     ❌      |          ❌          | [20,017,000](https://testnet.mintscan.io/evmos-testnet/blocks/20017000) |
-| [`v16.0.0-rc4`](https://github.com/evmos/evmos/releases/tag/v16.0.0-rc4)             |    ✅    |    ❌     |     ❌      |          ❌          |                                                                         |
-| [`v16.0.0-rc3`](https://github.com/evmos/evmos/releases/tag/v16.0.0-rc3)             |    ✅    |    ❌     |     ❌      |          ❌          |                                                                         |
-| [`v16.0.0-rc2`](https://github.com/evmos/evmos/releases/tag/v16.0.0-rc2)             |    ✅    |    ✅     |     ❌      |          ❌          | [19,420,000](https://testnet.mintscan.io/evmos-testnet/blocks/19420000) |
-| [`v16.0.0-rc1`](https://github.com/evmos/evmos/releases/tag/v16.0.0-rc1)             |    ✅    |    ✅     |     ❌      |          ❌          | [19,241,000](https://testnet.mintscan.io/evmos-testnet/blocks/19241000) |
-| [`v15.0.0-rc2`](https://github.com/evmos/evmos/releases/tag/v15.0.0-rc2)             |    ✅    |    ✅     |     ❌      |          ❌          | [18,334,000](https://testnet.mintscan.io/evmos-testnet/blocks/18334000) |
-| [`v15.0.0-rc1`](https://github.com/evmos/evmos/releases/tag/v15.0.0-rc1)             |    ✅    |    ✅     |     ❌      |          ❌          | [18,034,000](https://testnet.mintscan.io/evmos-testnet/blocks/18034000) |
-| [`v14.0.0-rc5`](https://github.com/evmos/evmos/releases/tag/v14.0.0-rc5)             |    ✅    |    ✅     |     ❌      |          ❌          | [17,148,000](https://testnet.mintscan.io/evmos-testnet/blocks/17148000) |
-| [`v14.0.0-rc3`](https://github.com/evmos/evmos/releases/tag/v14.0.0-rc3)             |    ❌    |    ❌     |     ❌      |          ❌          |                                                                         |
-| [`v14.0.0-rc2`](https://github.com/evmos/evmos/releases/tag/v14.0.0-rc2)             |    ✅    |    ✅     |     ❌      |          ❌          | [16,554,500](https://testnet.mintscan.io/evmos-testnet/blocks/16554500) |
-| [`v14.0.0-rc1`](https://github.com/evmos/evmos/releases/tag/v14.0.0-rc1)             |    ✅    |    ✅     |     ❌      |          ❌          | [16,092,000](https://testnet.mintscan.io/evmos-testnet/blocks/16092000) |
-| [`v13.0.0`](https://github.com/evmos/evmos/releases/tag/v13.0.0)                     |    ✅    |    ✅     |     ❌      |          ❌          | [15,374,000](https://testnet.mintscan.io/evmos-testnet/blocks/15374000) |
-| [`v13.0.0-rc3`](https://github.com/evmos/evmos/releases/tag/v13.0.0-rc3)             |    ✅    |    ✅     |     ❌      |          ❌          | [14,956,000](https://testnet.mintscan.io/evmos-testnet/blocks/14956000) |
-| [`v13.0.0-rc2`](https://github.com/evmos/evmos/releases/tag/v13.0.0-rc2)             |    ✅    |    ✅     |     ❌      |          ❌          | [14,894,679](https://testnet.mintscan.io/evmos-testnet/blocks/14894679) |
-| [`v13.0.0-rc1`](https://github.com/evmos/evmos/releases/tag/v13.0.0-rc1)             |    ✅    |    ✅     |     ❌      |          ❌          | [13,824,000](https://testnet.mintscan.io/evmos-testnet/blocks/13824000) |
-| [`v12.0.0-rc4`](https://github.com/evmos/evmos/releases/tag/v12.0.0-rc4)             |    ✅    |    ✅     |     ❌      |          ❌          | [12,853,500](https://testnet.mintscan.io/evmos-testnet/blocks/12853500) |
-| [`v11.0.0-rc3`](https://github.com/evmos/evmos/releases/tag/v11.0.0-rc3)             |    ✅    |    ❌     |     ❌      |          ❌          | [11,407,580](https://testnet.mintscan.io/evmos-testnet/blocks/11407580) |
-| [`v11.0.0-rc1`](https://github.com/evmos/evmos/releases/tag/v11.0.0-rc1)             |    ✅    |    ✅     |     ❌      |          ❌          | [11,151,500](https://testnet.mintscan.io/evmos-testnet/blocks/11151500) |
-| [`v10.0.0-rc4`](https://github.com/evmos/evmos/releases/tag/v10.0.0-rc4)             |    ❌    |    ❌     |     ❌      |          ❌          |                                                                         |
-| [`v10.0.0-rc2`](https://github.com/evmos/evmos/releases/tag/v10.0.0-rc2)             |    ✅    |    ✅     |     ❌      |          ❌          | [10,010,000](https://testnet.mintscan.io/evmos-testnet/blocks/10010000) |
-| [`v10.0.0-rc1`](https://github.com/evmos/evmos/releases/tag/v10.0.0-rc1)             |    ✅    |    ✅     |     ❌      |          ❌          | [8,700,000](https://testnet.mintscan.io/evmos-testnet/blocks/8700000)   |
-| [`v9.1.0`](https://github.com/evmos/evmos/releases/tag/v9.1.0)                       |    ✅    |    ✅     |     ❌      |          ❌          | [8,310,000](https://testnet.mintscan.io/evmos-testnet/blocks/8310000)   |
-| [`v8.2.3`](https://github.com/evmos/evmos/releases/tag/v8.2.3)                       |    ✅    |    ✅     |     ❌      |          ❌          | [8,037,000](https://testnet.mintscan.io/evmos-testnet/blocks/8037000)   |
-| [`v8.1.0`](https://github.com/evmos/evmos/releases/tag/v8.1.0)                       |    ✅    |    ✅     |     ❌      |          ❌          | [5,320,000](https://testnet.mintscan.io/evmos-testnet/blocks/5320000)   |
-| [`v8.0.0`](https://github.com/evmos/evmos/releases/tag/v8.0.0)                       |    ✅    |    ✅     |     ❌      |          ❌          | [4,600,000](https://testnet.mintscan.io/evmos-testnet/blocks/4600000)   |
-| [`v7.0.0`](https://github.com/evmos/evmos/releases/tag/v7.0.0)                       |    ✅    |    ✅     |     ❌      |          ❌          | [4,190,000](https://testnet.mintscan.io/evmos-testnet/blocks/4190000)   |
-| [`v6.0.2`](https://github.com/evmos/evmos/releases/tag/v6.0.2)                       |    ✅    |    ❌     |     ❌      |          ✅          |                                                                         |
-| [`v6.0.1`](https://github.com/evmos/evmos/releases/tag/v6.0.1)                       |    ✅    |    ✅     |     ❌      |          ❌          | [2,176,500](https://testnet.mintscan.io/evmos-testnet/blocks/2176500)   |
-| [`v5.0.0`](https://github.com/evmos/evmos/releases/tag/v5.0.0)                       |    ✅    |    ✅     |     ❌      |          ❌          | [1,762,500](https://testnet.mintscan.io/evmos-testnet/blocks/1762500)   |
-| [`v4.0.1`](https://github.com/evmos/evmos/releases/tag/v4.0.1)                       |    ✅    |    ✅     |     ❌      |          ❌          | [1,200,000](https://testnet.mintscan.io/evmos-testnet/blocks/1200000)   |
-| [`v3.0.0`](https://github.com/evmos/evmos/releases/tag/v3.0.0)                       |    ✅    |    ✅     |     ❌      |          ❌          |                                                                         |
-| [`v3.0.0-beta1`](https://github.com/evmos/evmos/releases/tag/v3.0.0-beta1)           |    ❌    |    ✅     |     ✅      |          ✅          |                                                                         |
-| [`v1.0.0-beta1`](https://github.com/evmos/evmos/releases/tag/v1.0.0-beta1) (genesis) |  `N/A`  |  `N/A`   |   `N/A`    |          ❌          | [1](https://testnet.mintscan.io/evmos-testnet/blocks/1)                 |
+### v0.0.9
+
+Mainnet's first in-place upgrade, run by cosmovisor. No resync and no new genesis.
+
+- **cosmos/evm v0.7.3 → v0.7.5**: two security releases (6 and 25 advisories). Every `MsgEthereumTx` must be verified
+  by the EVM ante handler for the same sender in the same transaction, and block proposals re-run the full ante
+  checks on every transaction.
+- **Osaka hardfork** active from the upgrade height: a per-transaction gas cap of 16,777,216 (EIP-7825), the `CLZ`
+  opcode, `MODEXP` bounds and repricing, and `P256VERIFY` at `0x100` as go-ethereum's precompile. The block gas limit
+  stays unlimited.
+- **Bridge duty grace period**: a bridge event is scored `bridge_grace_blocks` (100 blocks, about 10 minutes) after it
+  finalizes, against the validators bonded when it finalized, so a slightly late attestation counts. Late payout
+  attestations are recorded too.
+- **End of proposal 1's slashing relief**: if `slash_window` and `slash_fraction` still have proposal 1's values
+  (100,800 blocks, 0.1%), the upgrade restores 14,400 blocks (about 1 day) and 1%, and clears the miss counts
+  collected so far. It emits one `oracle_slashing_restore` event.
+- **Controlled EVM transaction reversal**: in the upgrade block, test transfers made on purpose from
+  `0xde3c86e588cc0760b91f33a14d712e494f150795` to five EVM addresses are moved back to it (up to 158.282 STEEM and
+  50,415,000 SHERPA), each with an `evm_tx_reversed` event. It runs only on `SteemVM-Manaslu-81630`, creates or
+  destroys nothing, and skips any transfer that can't be made.
+- **Node hardening**: a running node holds no account keys, `allow-insecure-unlock` is off by default, and custom
+  JavaScript tracers are off unless `json-rpc.enable-custom-js-tracers` is set.
+- **Images**: `steemblazer/steemvmd:v0.0.9` and `steemblazer/steemvm-oracle-{go,python,js}:v0.0.9`. The v0.0.9 oracle
+  clients work with the chain before and after the upgrade, poll Steem every 15 seconds, and also attest deposits
+  other validators already confirmed if they are less than 24 hours old.
+
+**What validators do** (from the v0.0.8 checkout):
+
+```bash
+git fetch origin
+git checkout release/v0.0.9
+./update.sh --stage v0.0.9
+```
+
+Switch branches with `git checkout` first: v0.0.8's own `update.sh`, given the new branch, would reset and re-sync the
+node. See [Automated Upgrades](./automated-upgrades#upgrading-from-v008-to-v009). Release notes:
+[`Post.md`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/Post.md).
+
+### v0.0.8
+
+The mainnet genesis version. Mainnet was launched fresh from `Instructions/genesis.json`, anchored to Steem block
+111044119, with cosmos/evm v0.7.3. A new node can replay the chain from genesis on this one binary until the v0.0.9
+upgrade height.
+
+#### Upgrade handlers from an earlier chain
+
+`app/upgrades.go` also registers the handlers `v0.0.3` to `v0.0.8`. They belong to an earlier SteemVM chain that was
+upgraded in place before mainnet was launched. They are dormant on mainnet: mainnet started on v0.0.8, and its genesis
+and `InitChainer` already contain what those handlers set up (the SBD registration, the 1 gwei gas floor,
+`community_tax = 0`).

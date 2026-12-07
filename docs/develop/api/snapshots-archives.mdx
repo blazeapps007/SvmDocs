@@ -1,82 +1,76 @@
+import ProjectValue from '@site/src/components/ProjectValue';
+
 # Snapshots & Archive Nodes
 
-Quickly sync your node with Evmos using a snapshot or serve queries for prev versions using archive nodes
+Quickly sync your node with <ProjectValue keyword="name" /> using state sync, or serve queries for past heights
+using an archive node.
 
-## List of Snapshots and Archives
+## Snapshots
 
-Below is a list of publicly available snapshots that you can use to sync with the Evmos mainnet and
-archived [9001-1 mainnet](https://github.com/evmos/mainnet/tree/main/evmos_9001-1):
+<ProjectValue keyword="name" /> has no public snapshot download service (no data-directory tarballs) at this time.
+A new node has two ways to sync:
 
-### Snapshots
+- **Replay from genesis.** A node started from `Instructions/genesis.json` replays every block with one binary.
+  This is the default for `docker compose up -d` and is simple while the chain is young.
+- **State sync.** The node restores a recent state snapshot over P2P from other nodes and then follows the chain
+  normally. `new-validator.sh` and `reset.sh` set this up for you.
 
-| Name            | URL                                                                                                                                                                                                                                                                                              |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --- |
-| `Staketab`      | [github.com/staketab/nginx-cosmos-snap](https://github.com/staketab/nginx-cosmos-snap/blob/main/docs/evmos.md)                                                                                                                                                                                   |
-| `Polkachu`      | [polkachu.com](https://www.polkachu.com/tendermint_snapshots/evmos)                                                                                                                                                                                                                              |     |
-| `Notional`      | [mainnet/pruned/evmos_9001-2(pebbledb)](https://snapshot.notional.ventures/evmos/) <br /> [mainnet/archive/evmos_9001-2(pebbledb)](https://snapshot.notional.ventures/evmos-archive/) <br /> [testnet/archive/evmos_9000-4(pebbledb)](https://snapshot.notional.ventures/evmos-testnet-archive/) |
-| `GalaxyStaking` | [galaxystaking.space](https://tools.galaxystaking.space/evmos/)                                                                                                                                                                                                                                  |
-| `Allnodes` | [publicnode.com/snapshots](https://www.publicnode.com/snapshots#evmos)                                                                                                                                                                                                                                  |
+### State sync
 
-### Archives
+Every node started from the repository templates serves state-sync snapshots: `Instructions/app.toml.example` ships
 
-| Name             | URL                                                                            |
-| ---------------- | ------------------------------------------------------------------------------ |
-| `Windpowerstake` | [mainnet/archive/evmos_9001-2(goleveldb)](http://backup03.windpowerstake.com/) |
-
-### Evmos Core Team Snapshots
-
-Altiplanic (Evmos Core team) provides pruned and archive snapshots. They can be downloaded using the BackBlaze CLI tool:
-
-- Steps for pruned snapshots (goleveldb)
-
-1. Install the [B2 command-line tool](https://www.backblaze.com/docs/cloud-storage-command-line-tools)
-2. Authenticate using the following command:
-
-```bash
-b2 authorize-account 004d09b92c841240000000007 K004+SV4bZKkBuwjdwnjtFidMdISWf4
+```toml
+[state-sync]
+snapshot-interval = 1000
+snapshot-keep-recent = 2
 ```
 
-1. Download the data using the following command:
+so a snapshot is taken every 1000 blocks and the last two are kept. A node that wants to state-sync needs a trusted
+height and its block hash, and two or more RPC servers for light-client verification. The
+`[statesync]` section of `Instructions/config.toml.example` is pre-filled with the public RPC
+(<ProjectValue keyword="cosmos_rpc_url" />); fetch a trust anchor from it:
 
 ```bash
-b2 sync b2://evmos-pruned-mainnet-snapshot <destination_path>
+SEED_RPC=https://rpc.steemvmscan.com
+LATEST=$(curl -fsS "$SEED_RPC/status" | jq -r '.result.sync_info.latest_block_height')
+TRUST_HEIGHT=$((LATEST - 1000))
+TRUST_HASH=$(curl -fsS "$SEED_RPC/commit?height=$TRUST_HEIGHT" | jq -r '.result.signed_header.commit.block_id.hash')
+echo "trust_height=$TRUST_HEIGHT trust_hash=$TRUST_HASH"
 ```
 
-- Steps for archive snapshots (PebbleDB)
+Then set `enable = true`, `trust_height` and `trust_hash` under `[statesync]` in `Instructions/config.toml` and
+start the node with an empty data directory. A state-synced node only has block history from the snapshot height
+onward. See [State Sync](/validate/setup-and-configuration/state-sync) for the full procedure.
 
-1. Install the [B2 command-line tool](https://www.backblaze.com/docs/cloud-storage-command-line-tools)
-2. Authenticate using the following command:
+:::note
+State sync is not attempted if the node already has local state. To re-sync an existing node, run `./reset.sh`:
+it wipes only the chain data in `~/.steemvm/data`, keeps every key, and state-syncs.
+:::
+
+## Archive Nodes
+
+An archive node keeps the application state of every height, so it can answer historical queries
+(`eth_getBalance` or `eth_call` at an old block, Cosmos queries with the `x-cosmos-block-height` header).
+
+The public EVM JSON-RPC endpoint (<ProjectValue keyword="rpc_url" />) answers state queries back to the first blocks
+of the chain. The public Cosmos REST endpoint is pruned and only answers recent heights.
+
+To run your own archive node, start a node from genesis (not state sync) with pruning turned off:
 
 ```bash
-b2 authorize-account 004d09b92c841240000000006 K0048Rp2re6yLYzsTCKzrMYZmoWOgEM
+steemvmd start --pruning nothing
 ```
 
-1. Download the data using the following command:
+or set `pruning = "nothing"` in `app.toml`. The repository's keyless public RPC node setup
+([`rpc-node/`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/tree/release/v0.0.9/rpc-node)) does exactly
+this: it replays from genesis with `--pruning nothing`, enables the REST API, gRPC and the EVM JSON-RPC with the
+`eth,net,web3,txpool,debug` namespaces and the EVM indexer, and refuses to start if a keyring is present in its
+home:
 
 ```bash
-b2 sync b2://evmos-archive-mainnet-snapshot <destination_path>
+docker compose -f rpc-node/docker-compose.yml up -d
+docker logs -f steemvm-rpc
 ```
 
-### PebbleDB
-
-To use PebbleDB instead of GoLevelDB when using snapshots from Notional:
-
-The build instructinos are in the [alternative dbs](/protocol/evmos-cli/alternative-dbs) section.
-
-Download snapshot:
-
-```bash
-cd $HOME/.evmosd/
-URL_SNAPSHOT="https://snapshot.notional.ventures/evmos/data_20221024_193254.tar.gz"
-wget -O - "$URL_SNAPSHOT" |tar -xzf -
-```
-
-Start:
-
-Set `db_backend = "pebbledb"` in `config.toml` or start with `--db_backend=pebbledb`
-
-```bash
-evmosd start --db_backend=pebbledb
-```
-
-**Note**: use this [workaround](https://github.com/notional-labs/cosmosia/blob/main/docs/pebbledb.md) when upgrading a node running PebbleDB.
+Plan disk space accordingly: an archive node grows with every block, while a pruned node keeps only recent state.
+See [Disk usage](/validate/setup-and-configuration/disk-usage-configuration) for the pruning options.

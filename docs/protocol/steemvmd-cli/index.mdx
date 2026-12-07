@@ -1,0 +1,265 @@
+import ProjectValue from '@site/src/components/ProjectValue';
+
+# SteemVM CLI
+
+`steemvmd` is the all-in-one command-line interface (CLI) of <ProjectValue keyword="name" />. It runs a node,
+manages keys and talks to the network through queries and transactions. This page explains how to install the
+`steemvmd` binary and walks through a few simple examples.
+
+:::tip
+Running a validator or a public node? The supported path is the Docker Compose setup and the operator scripts in
+the [SteemVM repository](https://github.com/blazeapps007/SteemVirtualMachine-EVM/tree/release/v0.0.9) (`install.sh`,
+`new-validator.sh`, `update.sh`). See [Join mainnet](/validate/mainnet). This section covers the binary
+itself.
+:::
+
+## Prerequisites
+
+#### Go
+
+`steemvmd` is built with [Go](https://go.dev/dl/) `1.26.5` or newer. `go.mod` pins the toolchain `go1.26.9`, which
+Go fetches automatically. Check your version with:
+
+```bash
+go version
+```
+
+Make sure the directory Go installs binaries to is on your `PATH`:
+
+```bash
+export PATH=$PATH:$(go env GOPATH)/bin
+```
+
+#### C compiler (CGO)
+
+A C compiler with `CGO_ENABLED=1` is **required**. The secp256k1 bindings that cosmos/evm uses are cgo-based, so a
+pure-Go build fails. This also means the binary can't be cross-compiled: build it on the platform it will run on.
+On Ubuntu/Debian, `build-essential` provides `gcc` and `make`.
+
+## Installation
+
+You can download a release binary, build `steemvmd` from source, or use the published Docker image.
+
+### Download the binaries
+
+- Go to the [releases section of the repository](https://github.com/blazeapps007/SteemVirtualMachine-EVM/releases)
+- Choose the release you want (the current release is <ProjectValue keyword="latest_version" />)
+- Download the `linux_amd64` tarball and the `release_checksum` file from its assets, and check the SHA-256 sum
+- Extract `steemvmd` and move it to a directory on your `PATH`, e.g. `$(go env GOPATH)/bin`
+
+Release binaries are built for **linux/amd64 only**, the platform node operators run. On any other platform, build
+from source.
+
+```bash
+steemvmd version
+```
+
+### Build From Source
+
+Clone the repository, check out the release branch and build with `make install`:
+
+```bash
+git clone https://github.com/blazeapps007/SteemVirtualMachine-EVM.git
+cd SteemVirtualMachine-EVM
+git checkout release/v0.0.9
+make install
+```
+
+`make install` runs `go mod verify` and then `go install`s `steemvmd` to `$GOBIN` (or `$(go env GOPATH)/bin` if
+`GOBIN` is unset). Check that it worked:
+
+```bash
+steemvmd version
+# 0.0.9
+```
+
+:::info
+If the `steemvmd: command not found` error message is returned, confirm that you have configured [Go](#go)
+correctly.
+:::
+
+#### Version stamping
+
+`make install` is the canonical build. It stamps a **fixed** version, the `VERSION` variable in the `Makefile`
+(`0.0.9` on `release/v0.0.9`), with no leading `v`. It does not read git, so every validator who builds the same
+release gets the same `steemvmd version` output. That string matters: cosmovisor stages an upgrade binary under
+`cosmovisor/upgrades/v<version>/bin`, and the name must match the on-chain upgrade plan.
+
+Don't build nodes with `ignite chain build`. Ignite stamps the version from `git describe --tags` and ignores any
+version set in `config.yml`, so on a shallow or tagless checkout `steemvmd version` prints an empty string. Ignite is
+only needed for `make proto-gen`.
+
+### Docker
+
+The SteemVM team publishes the node image <ProjectValue keyword="docker_image" /> on Docker Hub, tagged by
+release (`v0.0.8` is what mainnet runs, `v0.0.9` is the next release). The image contains `steemvmd` and
+cosmovisor and is built from the repository's `Dockerfile` with `make install`. The repository's
+`docker-compose.yml` runs it. See [Working with Docker](./docker-build.md) for details.
+
+```bash
+docker run --rm --entrypoint /root/go/bin/steemvmd steemblazer/steemvmd:v0.0.9 version
+```
+
+## Run a SteemVM node
+
+To join mainnet, follow [Join mainnet](/validate/mainnet). It uses the repository's Docker Compose
+setup, which seeds the node home `~/.steemvm` from the canonical `Instructions/genesis.json` and the
+`Instructions/*.toml.example` templates and starts the node under cosmovisor.
+
+To experiment locally, run a throwaway single-validator chain. See [Single Node](./single-node.mdx).
+
+## Using `steemvmd`
+
+After installing the `steemvmd` binary, you can run commands using:
+
+```bash
+steemvmd [command]
+```
+
+There is also a `-h`, `--help` command available
+
+```bash
+steemvmd -h
+```
+
+The node home defaults to `~/.steemvm`. You can keep several configurations side by side and pick one with the
+`--home` flag. The examples below use the default home.
+
+### Manage wallets
+
+You can manage keys with `steemvmd` to store private keys and sign transactions over the CLI. To list all keys:
+
+```bash
+steemvmd keys list --keyring-backend test
+
+# Example Output:
+# - address: steem1...
+#   name: mykey
+#   pubkey: '{"@type":"/cosmos.evm.crypto.v1.ethsecp256k1.PubKey","key":"..."}'
+#   type: local
+```
+
+Generate a new key and mnemonic named `[name]`:
+
+```bash
+steemvmd keys add [name] --keyring-backend test
+```
+
+`steemvmd keys add` creates `eth_secp256k1` keys at BIP44 coin type 60 (`m/44'/60'/0'/0/0`) by default. The same
+mnemonic gives the same account in MetaMask: the `steem1…` address and the `0x…` address are two encodings of
+the same 20 bytes. Don't create plain `secp256k1` keys. Those accounts can't sign EVM transactions, and their
+mnemonic derives a different address in MetaMask.
+
+To export a key as an Ethereum private key (for use with MetaMask, for example):
+
+```bash
+steemvmd keys unsafe-export-eth-key [name] --keyring-backend test
+```
+
+To convert between the two address encodings:
+
+```bash
+steemvmd query evm bech32-to-0x steem1...
+steemvmd query evm 0x-to-bech32 0x...
+```
+
+For more about the available key commands, use the `--help` flag
+
+```bash
+steemvmd keys -h
+```
+
+:::tip
+For more information about the keyring and its backend options, see [Keyring](../concepts/keyring.md).
+:::
+
+### Interact with a Network
+
+You can use `steemvmd` to query information or submit transactions. Queries and transactions are requests that you
+send to a node through its CometBFT RPC (formerly Tendermint RPC), set with the `--node` flag.
+
+:::tip
+Your own node listens on `tcp://localhost:26657`. The public mainnet CometBFT RPC is
+<ProjectValue keyword="cosmos_rpc_url" /> (use `--node https://rpc.steemvmscan.com:443`). See
+[Networks](/develop/api/networks) for all public endpoints.
+:::
+
+#### Set Network Config
+
+The client settings live in `~/.steemvm/config/client.toml`. View them with:
+
+```bash
+steemvmd config view client
+# Example Output
+# broadcast-mode = "sync"
+# chain-id = "SteemVM-Manaslu-81630"
+# keyring-backend = "test"
+# keyring-default-keyname = ""
+# node = "tcp://localhost:26657"
+# output = "text"
+```
+
+Change a value, e.g. send requests to a different node:
+
+```bash
+steemvmd config set client node https://rpc.steemvmscan.com:443
+```
+
+Learn about more node configurations [here](configuration.mdx).
+
+#### Queries
+
+You can query the chain using `steemvmd query` (short `steemvmd q`). To view an account's balances in the bank
+module:
+
+```bash
+steemvmd q bank balances [address]
+# Example Output:
+# balances:
+# - amount: "1000000000000000000"
+#   denom: asteem
+```
+
+Amounts are in base units: `1 STEEM = 10^18 asteem` and `1 SBD = 10^18 asbd`.
+
+To view other available query commands, use:
+
+```bash
+# for all Queries
+steemvmd q
+
+# for querying commands in the bank module
+steemvmd q bank
+```
+
+#### Transactions
+
+You can submit transactions with `steemvmd tx`. This creates, signs and broadcasts a transaction in one command. To
+send tokens from a key in the keyring to another address with the bank module:
+
+```bash
+steemvmd tx bank send [from_key_or_address] [to_address] [amount] \
+--chain-id SteemVM-Manaslu-81630 \
+--gas auto --gas-adjustment 1.3 \
+--gas-prices 1000000000asteem
+
+# Example Output:
+# ...
+# txhash: 7BA2618295B789CC24BB13E654D9187CDD264F61FC446EB756EAC07AF3E7C40A
+```
+
+`1000000000asteem` (1 gwei) per unit of gas is the chain's minimum gas price.
+
+To view other available transaction commands, use:
+
+```bash
+# for all transaction commands
+steemvmd tx
+
+# for Bank transaction subcommands
+steemvmd tx bank
+```
+
+Now that you've learned the basics of running and interacting with a SteemVM network, head over to
+[configuration](configuration.mdx) for further customization, or see [CLI Commands](./cli-commands.md) for the
+command list.

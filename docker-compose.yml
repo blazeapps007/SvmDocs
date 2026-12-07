@@ -1,0 +1,28 @@
+# Local dev server for the SteemVM docs (Docusaurus) with live reload.
+#
+#   docker compose up -d        # http://localhost:3000
+#   docker compose logs -f docs
+#   docker compose down         # keeps the node_modules volume
+#
+# The repo is mounted at /app, so edits on the host show up in the browser.
+# node_modules lives in a named volume, not on the host.
+name: svmdocs
+
+services:
+  docs:
+    image: node:18
+    container_name: svmdocs
+    working_dir: /app
+    command: sh -c "npm install --no-audit --no-fund && npm run start -- --host 0.0.0.0"
+    environment:
+      # File events from a Windows bind mount don't reach the container; poll instead.
+      CHOKIDAR_USEPOLLING: "true"
+      WATCHPACK_POLLING: "true"
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+
+volumes:
+  node_modules:

@@ -2,207 +2,153 @@
 sidebar_position: 2
 ---
 
-# Tendermint KMS
+# CometBFT KMS
 
-[Tendermint KMS](https://github.com/iqlusioninc/tmkms) is a Key Management Service (KMS) that allows separating key
-management from Tendermint nodes. In addition it provides other advantages such as:
+[tmkms](https://github.com/iqlusioninc/tmkms) is a Key Management Service (KMS) that separates consensus key
+management from CometBFT nodes. It provides:
 
-- Improved security and risk management policies
-- Unified API and support for various HSM (hardware security modules)
-- Double signing protection (software or hardware based)
+- improved security and risk management policies;
+- a unified API and support for various HSMs (hardware security modules);
+- double signing protection (software or hardware based).
 
-It is recommended that the KMS service runs in a separate physical hosts. On this page you can learn how to setup
-a Key Management System for Evmos with our without ledger.
+It is recommended that the KMS runs on a separate physical host. On this page you can learn how to set up tmkms for a
+SteemVM validator.
 
-## Install Tendermint KMS onto the node
+:::warning
+This is a brief walkthrough, not a comprehensive guide. A remote signer changes how your validator signs blocks: a
+mistake can take your validator offline (downtime slashing) or make it double-sign (5% slash and a permanent
+tombstone). Read the [tmkms documentation](https://github.com/iqlusioninc/tmkms) and test the setup on a local
+network first. SteemVM has no public testnet.
+:::
+
+## What the KMS Signs
+
+tmkms holds only the validator's **consensus key** (ed25519, the key in `priv_validator_key.json`). SteemVM's
+consensus params accept only `ed25519` validator keys.
+
+The other keys of a SteemVM validator are not handled by tmkms: the validator account key (`eth_secp256k1`) and your
+Steem active key are used by the [oracle client](./../oracle) and stay in `oracle/.env`.
+
+## Install tmkms
 
 You will need the following prerequisites:
 
-- ✅ **Rust** (stable; **1.56+**): https://rustup.rs/
-- ✅ **C compiler**: e.g. gcc, clang
-- ✅ **pkg-config**
-- ✅ **libusb** (1.0+). Install instructions for common platforms
-- ✅ Debian/Ubuntu
+- **Rust** (stable): https://rustup.rs/
+- **C compiler**: e.g. gcc, clang
+- **pkg-config**
+- **libusb** (1.0+), for USB HSMs. Install instructions for common platforms:
+- Debian/Ubuntu
 
   ```bash
   apt install libusb-1.0-0-dev
   ```
 
-- ✅ RedHat/CentOS
+- RedHat/CentOS
 
   ```bash
   yum install libusb1-devel
   ```
 
-- ✅ macOS (Homebrew)
+- macOS (Homebrew)
 
-  ```
+  ```bash
   brew install libusb
   ```
 
-:::tip
-For `x86_64` architecture only:
-
-Configure `RUSTFLAGS` environment variable:
-
-```bash
-export RUSTFLAGS=-Ctarget-feature=+aes,+ssse3
-```
-
-:::
-
-We are ready to install KMS. There are 2 ways to do this: compile from source or install with Rusts cargo-install.
-We’ll use the first option.
-
 ### Compile from source code
 
-The following example adds `--features=ledger` to enable Ledger  support.
-`tmkms` can be compiled directly from the git repository source code, using the following commands:
+`tmkms` is compiled with the features for the signing backends you want. For example, with
+[YubiHSM](https://www.yubico.com/products/hardware-security-module/) support:
 
 ```bash
-gh repo clone iqlusioninc/tmkms && cd tmkms
-[...]
-cargo build --release --features=ledger
+git clone https://github.com/iqlusioninc/tmkms.git && cd tmkms
+cargo build --release --features=yubihsm
 ```
 
-Alternatively, substitute `--features=yubihsm` to enable [YubiHSM](https://www.yubico.com/products/hardware-security-module/)
-support.
+Substitute `--features=softsign` for a software signer (key in a file on the KMS host), or
+`--features=ledger` for the Ledger Tendermint validator app. You can also install with
+`cargo install tmkms --features=yubihsm`.
 
-If successful, it will produce the `tmkms` executable located at: `./target/release/tmkms`.
+If successful, it will produce the `tmkms` executable at `./target/release/tmkms`.
 
 ## Configuration
 
-A KMS can be configured using the following HSMs
+Create a configuration with `tmkms init`, then edit `tmkms.toml`. The example below is for a software signer; the
+HSM-specific sections are described in the tmkms docs:
 
-### YubiHSM
-
-Detailed information on how to setup a KMS with [YubiHSM 2](https://www.yubico.com/products/hardware-security-module/)
-can be found [here](https://github.com/iqlusioninc/tmkms/blob/master/README.yubihsm.md).
-
-## Tendermint KMS + Ledger
-
-Learn how to set up Tendermint KMS with the Tendermint Ledger app.
-
-:::warning
-🚧  The following instructions are a brief walkthrough and not a comprehensive guideline. You should consider and
-research more about the [security implications](./validator-security) of activating an external KMS.
-
-🚨**IMPORTANT**: KMS and Ledger Tendermint app are currently work in progress. Details may vary. Use under **your own risk**
-
-:::
-
-### Prerequisites
-
-- [Ledger device](https://shop.ledger.com/)
-- [Install Ledger Live](https://www.ledger.com/ledger-live)
-
-### Checklist
-
-- [ ] Ledger [Nano X](https://shop.ledger.com/pages/ledger-nano-x) or [Nano S](https://shop.ledger.com/products/ledger-nano-s)
-device (compare [here](https://shop.ledger.com/pages/hardware-wallets-comparison))
-- [ ] [Ledger Live](https://www.ledger.com/ledger-live) installed
-- [ ] Tendermint app installed (only in `Developer Mode`)
-- [ ] Latest Versions (Firmware and Tendermint app)
-
-### Tendermint Validator app (for Ledger devices)
-
-You should be able to find the Tendermint app in Ledger Live. You will need to enable `Developer Mode` in Ledger Live
-`Settings` in order to find the app.
-
-### KMS configuration
-
-In this section, we will configure a KMS to use a Ledger device running the Tendermint Validator App.
-
-#### Config file
-
-You can find other configuration examples [here](https://github.com/iqlusioninc/tmkms/blob/master/tmkms.toml.example)
-
-- Create a `~/.tmkms/tmkms.toml` file with the following content (use an adequate `chain_id`)
+- [YubiHSM 2](https://github.com/iqlusioninc/tmkms/blob/main/README.yubihsm.md)
+- [Example configuration](https://github.com/iqlusioninc/tmkms/blob/main/tmkms.toml.example)
 
 ```toml
-# Example KMS configuration file
-[[validator]]
-addr = "tcp://localhost:26658"                  # or "unix:///path/to/socket"
-chain_id = "evmos_9001-1"
-reconnect = true                                # true is the default
-secret_key = "~/.tmkms/secret_connection.key"
+[[chain]]
+id = "SteemVM-Manaslu-81630"
+key_format = { type = "bech32", account_key_prefix = "steempub", consensus_key_prefix = "steemvalconspub" }
+state_file = "/path/to/kms/state/steemvm-consensus.json"
 
-[[providers.ledger]]
-chain_ids = ["evmos_9001-1"]
+[[providers.softsign]]
+chain_ids = ["SteemVM-Manaslu-81630"]
+key_type = "consensus"
+path = "/path/to/kms/secrets/steemvm-consensus.key"
+
+[[validator]]
+chain_id = "SteemVM-Manaslu-81630"
+addr = "tcp://<validator-node-ip>:26659"
+secret_key = "/path/to/kms/secrets/kms-identity.key"
+reconnect = true
 ```
 
-- Edit `addr` to point to your `evmosd` instance.
-- Adjust `chain-id` to match your `.evmosd/config/config.toml` settings.
-- `provider.ledger` has not additional parameters at the moment, however, it is important that you keep that
-header to enable the feature.
+- `id` and `chain_id` must be the Cosmos chain ID, `SteemVM-Manaslu-81630`.
+- `state_file` is the KMS's double-sign protection: it records the last height, round and step it signed. Keep it on
+  persistent storage.
+- `addr` points at the validator node's `priv_validator_laddr` (next section).
+- Set `protocol_version` in `[[validator]]` if your tmkms version requires it for CometBFT v0.38+ nodes; see the tmkms
+  docs for the value your version supports.
 
-*Plug your Ledger device and open the Tendermint validator app.*
+### Use your existing consensus key
 
-#### Generate secret key
-
-Now you need to generate a `secret_key`:
+A running validator must keep its consensus key. Import the existing `priv_validator_key.json` into the KMS rather
+than generating a new key. For a software signer:
 
 ```bash
-tmkms keygen ~/.tmkms/secret_connection.key
+tmkms softsign import ~/.steemvm/config/priv_validator_key.json /path/to/kms/secrets/steemvm-consensus.key
 ```
 
-#### Retrieve validator key
+For a YubiHSM, see the import instructions in the tmkms YubiHSM guide.
 
-The last step is to retrieve the validator key that you will use in `evmosd`.
+:::danger
+After the import, no node may sign with that key directly any more. Stop the node, configure the KMS, then remove
+`priv_validator_key.json` from any node that could start without the KMS. Two signers with the same key double-sign.
+:::
 
 Start the KMS:
 
 ```bash
-tmkms start -c ~/.tmkms/tmkms.toml
+tmkms start -c /path/to/tmkms.toml
 ```
 
-The output should look similar to:
+## Node Configuration
 
-```text
-07:28:24 [INFO] tmkms 0.11.0 starting up...
-07:28:24 [INFO] [keyring:ledger:ledger] added validator key evmosvalconspub1zcjduepqy53m39prgp9dz3nz96kaav3el5e0th8ltwcf8cpavqdvpxgr5slsd6wz6f
-07:28:24 [INFO] KMS node ID: 1BC12314E2E1C29015B66017A397F170C6ECDE4A
-```
-
-The KMS may complain that it cannot connect to `evmosd`. That is fine, we will fix it in the next section.
-This output indicates the validator key linked to this particular device is: `evmosvalconspub1zcjduepqy53m39prgp9dz3nz96kaav3el5e0th8ltwcf8cpavqdvpxgr5slsd6wz6f`
-Take note of the validator pubkey that appears in your screen. *We will use it in the next section.*
-
-### Evmos configuration
-
-You need to enable KMS access by editing `.evmosd/config/config.toml`. In this file, modify `priv_validator_laddr`
-to create a listening address/port or a unix socket in `evmosd`.
-
-For example:
+Make the node listen for the KMS by setting `priv_validator_laddr` in its `config.toml`. With the Docker Compose setup,
+edit `Instructions/config.toml` and the node home's `~/.steemvm/config/config.toml`:
 
 ```toml
-...
-# TCP or UNIX socket address for Tendermint to listen on for
+# TCP or UNIX socket address for CometBFT to listen on for
 # connections from an external PrivValidator process
-priv_validator_laddr = "tcp://127.0.0.1:26658"
-...
+priv_validator_laddr = "tcp://0.0.0.0:26659"
 ```
 
-Let's assume that you have set up your validator account and called it `kmsval`. You can tell evmosd the key that
-we've got in the previous section.
+Port `26658` is already used by `proxy_app` in SteemVM's config template, so pick another port, such as `26659`.
+
+With Docker Compose you must also publish that port from the `steemvm` service in `docker-compose.yml`. Bind it to a
+private interface only, and firewall it so that only the KMS host can reach it: anyone who can connect to it can try
+to act as your signer.
+
+Restart the node. When the KMS connects, the node logs that it uses the remote signer and blocks are signed through
+the KMS. Check that your validator still signs:
 
 ```bash
-evmosd gentx --name kmsval --pubkey <pub_key>
+docker exec steemvm-node /root/go/bin/steemvmd query slashing signing-info \
+  $(docker exec steemvm-node /root/go/bin/steemvmd comet show-validator --home /root/.steemvm)
 ```
 
-Now start `evmosd`. You should see that the KMS connects and receives a signature request.
-
-Once the Ledger device receives the first message, it will ask for confirmation that the values are adequate.
-
-![Tendermint Ledger app "Init Validation"](/img/kms_tm_ledger_01.jpg)
-
-Click the right button, if the height and round are correct.
-
-After that, you will see that the KMS will start forwarding all signature requests to the Ledger app:
-
-![Tendermint Ledger app "Proposal"](/img/kms_tm_ledger_02.jpg)
-
-:::warning
-The word `TEST` in the second picture, second line appears because they were taken on a pre-release version.
-Once the app as been released in Ledger's app store, this word should NOT appear.
-:::
+`missed_blocks_counter` must stay low. Your validator is jailed if it signs fewer than 50 of the last 100 blocks.

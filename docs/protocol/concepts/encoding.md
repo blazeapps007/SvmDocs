@@ -4,93 +4,64 @@ sidebar_position: 3
 
 # Encoding
 
-Encoding refers to the process of converting data from one format to another to make it more secure and efficient.
-In the context of blockchain, encoding is used to ensure that data is stored and transmitted in a way that is secure and
-easily accessible.
-
-The Recursive Length Prefix (RLP) is a serialization format used extensively in Ethereum's execution clients. Its purpose
-is to encode arbitrarily nested arrays of binary data, and it is the main encoding method used to serialize objects in
-Ethereum. RLP only encodes structure and leaves encoding specific atomic data types, such as strings, integers, and floats,
-to higher-order protocols.
-
-In Ethereum, integers must be represented in big-endian binary form with no leading zeroes,
-making the integer value zero equivalent to the empty byte array. The RLP encoding function takes in an item, which is
-defined as a single byte whose value is in the [0x00, 0x7f] range or a string of 0-55 bytes long. If the string is
-more than 55 bytes long, the RLP encoding consists of a single byte with value 0xb7 (dec. 183) plus the length in
-bytes of the length of the string in binary form, followed by the length of the string, followed by the string. RLP
-is used for hash verification, where a transaction is signed by signing the RLP hash of the transaction
-data, and blocks are identified by the RLP hash of their header. RLP is also used for encoding data over the wire
-and for some cases where there should be support for efficient encoding of the merkle tree data structure. The
-Ethereum execution layer uses RLP as the primary encoding method to serialize objects, but the newer Simple
-Serialize (SSZ) replaces RLP as the encoding for the new consensus layer in Ethereum 2.0.
-
-The Cosmos Stargate release introduces protobuf as the main encoding format for both client and state serialization.
-All the EVM module types that are used for state and clients, such as transaction messages, genesis, query services,
-etc., will be implemented as protocol buffer messages. The Cosmos SDK also supports the legacy Amino encoding.
-Protocol Buffers (protobuf) is a language-agnostic binary serialization format that is smaller and faster than JSON.
-It is used to serialize structured data, such as messages, and is designed to be highly efficient and extensible. The
-encoding format is defined in a language-agnostic language called Protocol Buffers Language (proto3), and the encoded
-messages can be used to generate code for a variety of programming languages. The main advantage of protobuf is its
-efficiency, which results in smaller message sizes and faster serialization and deserialization times. The RLP decoding
-process is as follows: according to the first byte (i.e., prefix) of input data and decoding the data type, the length
-of the actual data and offset; according to the type and offset of data, decode the data correspondingly.
+Encoding is the process of converting data into a byte format that can be stored, hashed, signed and sent over
+the network. Every node must encode the same data to exactly the same bytes, or signatures and state hashes would
+not match. SteemVM uses two families of encodings: the Cosmos SDK's (Protocol Buffers, and the legacy Amino JSON for
+some signatures) and Ethereum's (RLP and typed transaction envelopes).
 
 ## Prerequisite Readings
 
-- [Cosmos SDK Encoding](https://docs.cosmos.network/main/learn/advanced/encoding)
-- [Ethereum RLP](https://eth.wiki/en/fundamentals/rlp)
+- [Cosmos SDK Encoding](https://docs.cosmos.network/sdk/v0.53/learn/advanced/encoding)
+- [Ethereum RLP](https://ethereum.org/en/developers/docs/data-structures-and-encoding/rlp/)
 
 ## Encoding Formats
 
 ### Protocol Buffers
 
-The Cosmos [Stargate](https://stargate.cosmos.network/) release introduces
-[protobuf](https://developers.google.com/protocol-buffers) as the main encoding format for both
-client and state serialization. All the EVM module types that are used for state and clients
-(transaction messages, genesis, query services, etc) will be implemented as protocol buffer messages.
+[Protocol Buffers](https://protobuf.dev/) (protobuf) is the main encoding format of the Cosmos SDK, for both client
+and state serialization. Transactions, messages, genesis state and query services of every module, including
+SteemVM's own (`steemvm.steembridge.v1`, `steemvm.oracle.data.v1`, `steemvm.oracle.v1`), are defined as protobuf
+messages. The definitions are in the
+[`proto/`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/tree/release/v0.0.9/proto) folder of the repository.
+
+A Cosmos transaction is a protobuf `TxRaw` made of the serialized `TxBody`, the serialized `AuthInfo`
+(signer info and fee) and the signatures. With `SIGN_MODE_DIRECT`, the signer signs the protobuf bytes of a
+`SignDoc` (body bytes, auth info bytes, chain ID and account number). Because protobuf encoding is not guaranteed to
+be byte-identical across two marshal calls, a signer must put the exact bytes it signed into `TxRaw`.
+SteemVM's oracle clients implement this by hand in Go, Python and JavaScript; the exact rules are in
+[`oracle/PROTOCOL.md`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/oracle/PROTOCOL.md).
 
 ### Amino
 
-The Cosmos SDK also supports the legacy Amino encoding format for backwards compatibility with
-previous versions, specially for client encoding and signing with Ledger devices. Evmos does not
-support Amino in the EVM module, but it is supported for all other Cosmos SDK modules that enable it.
+The Cosmos SDK also supports the legacy Amino JSON encoding for signing (`SIGN_MODE_LEGACY_AMINO_JSON`).
+On SteemVM you meet it mainly in [multisig](./multisig.md) transactions: the CLI's `tx multi-sign` uses Amino JSON
+sign mode. SteemVM registers the `eth_secp256k1` key types with the SDK's global Amino codec, which is what makes
+transaction simulation (`--gas auto`) and multisig work with Ethereum-style keys.
 
 ### RLP
 
-Recursive Length Prefix ([RLP](https://eth.wiki/en/fundamentals/rlp)),
-is an encoding/decoding algorithm that serializes a message and
-allows for quick reconstruction of encoded data. Evmos uses RLP to encode/decode Ethereum
-messages for JSON-RPC handling to conform messages to the proper Ethereum format. This allows
-messages to be encoded and decoded in the exact format as Ethereum's.
+Recursive Length Prefix ([RLP](https://ethereum.org/en/developers/docs/data-structures-and-encoding/rlp/))
+is Ethereum's serialization format for nested arrays of bytes. It encodes structure only; integers are big-endian
+with no leading zeroes. Ethereum transactions are RLP-encoded, and typed transactions
+([EIP-2718](https://eips.ethereum.org/EIPS/eip-2718)) are a type byte followed by an RLP payload.
+Ethereum signs the Keccak-256 hash of that encoding.
 
-The `x/evm` transactions (`MsgEthereumTx`) encoding is performed by casting the message to a go-ethereum's `Transaction`
-and then marshaling the transaction data using RLP:
+SteemVM keeps Ethereum transactions in their native encoding so that wallets, block explorers and the JSON-RPC API see
+exactly the bytes that were signed. When you call `eth_sendRawTransaction`, the node decodes the signed transaction
+and wraps it in a Cosmos SDK message, `MsgEthereumTx`:
 
-```go
-// TxEncoder overwrites sdk.TxEncoder to support MsgEthereumTx
-func (g txConfig) TxEncoder() sdk.TxEncoder {
-return func(tx sdk.Tx) ([]byte, error) {
-  msg, ok := tx.(*evmtypes.MsgEthereumTx)
-  if ok {
-    return msg.AsTransaction().MarshalBinary()
-  }
-  return g.TxConfig.TxEncoder()(tx)
-}
-}
-
-// TxDecoder overwrites sdk.TxDecoder to support MsgEthereumTx
-func (g txConfig) TxDecoder() sdk.TxDecoder {
-return func(txBytes []byte) (sdk.Tx, error) {
-  tx := &ethtypes.Transaction{}
-
-  err := tx.UnmarshalBinary(txBytes)
-  if err == nil {
-    msg := &evmtypes.MsgEthereumTx{}
-    msg.FromEthereumTx(tx)
-    return msg, nil
-  }
-
-  return g.TxConfig.TxDecoder()(txBytes)
-}
+```protobuf
+message MsgEthereumTx {
+  // the Ethereum signer's address, checked against the signature
+  bytes from = 5;
+  // the raw Ethereum transaction (binary, as signed)
+  bytes raw = 6;
 }
 ```
+
+The message travels in a Cosmos transaction marked with the `ExtensionOptionsEthereumTx` extension option, which is
+how the ante handler knows to apply Ethereum rules (see [Transactions](./transactions.md)).
+The transaction hash that Ethereum tools show is the Keccak-256 hash of the raw Ethereum transaction, as on Ethereum.
+
+The CLI exposes the same path: `steemvmd tx evm raw <TX_HEX>` wraps a raw signed Ethereum transaction into a Cosmos
+transaction and broadcasts it.

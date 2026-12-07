@@ -1,18 +1,16 @@
 # Other Tools
 
 Tools play a crucial role in blockchain development as they help streamline the development process and make it easier
-for developers to build and deploy decentralized applications (dApps). Decentralized applications (dApps) are built on
-blockchain technology, which requires specific tools and frameworks for development. Some of the most commonly used tools
- in dApp development include:
+for developers to build and deploy decentralized applications (dApps). SteemVM runs a standard EVM behind a standard
+Ethereum JSON-RPC, so the usual Ethereum tooling works with it unchanged. You only need the network details:
+EVM chain ID `81630` and RPC URL `https://evm.steemvmscan.com` (or your own node). The most useful tools are:
 
-- [Tools and Plugins](./tools-plugins.md): There are many tools and plugins to aid in the development of dApps. These include
-smart contract languages and frameworks, development environments, wallet and identity management plugins, and analytics
-and monitoring tools.
-- [Client Integration](./client-integrations.md): EvmosJS and PyEvmos are two examples of client integration toolings to
-help developers interact with our core protocol features by providing interfaces, types, signing abstractions, and more.
-- [Contract Verifications](./contract-verifications.md): This is an important process in blockchain development that
-involves validating the authenticity and accuracy of smart contract code before deploying it to the blockchain. Contract
-verification serves to increase transparency, improves contract accuracy, prevents fraud and malicious activities,
-and increases adoption.
+- [Tools and Plugins](./tools-plugins.md): smart contract languages and frameworks, development environments and
+contract libraries that work with SteemVM, such as Remix, Hardhat, Foundry and OpenZeppelin.
+- [Client Integration](./client-integrations.md): libraries for talking to SteemVM from your frontend or backend:
+ethers.js, viem or web3.js for the EVM side, and how to sign Cosmos transactions with SteemVM's `eth_secp256k1` keys.
+- [Contract Verifications](./contract-verifications.md): publishing and verifying your contract's source code on the
+SteemVM EVM explorer, from the web UI, Hardhat or Foundry. Verified source increases transparency and lets users read
+and interact with your contract directly in the explorer.
 
 Dive in further into the above toolings by visiting the subsequent pages.

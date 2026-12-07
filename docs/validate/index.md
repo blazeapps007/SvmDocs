@@ -3,71 +3,105 @@ sidebar_position: 1
 ---
 # Overview
 
-## Validating on Evmos
+## How validation works
 
-Evmos is based on [CometBFT](https://github.com/cometbft/cometbft),
-which relies on a set of validators that are responsible for committing new blocks in the blockchain. These validators
-participate in the consensus protocol by broadcasting votes which contain cryptographic signatures signed by each
-validator's private key.
+SteemVM is a Cosmos SDK chain secured by [CometBFT](https://github.com/cometbft/cometbft) (formerly Tendermint)
+consensus. A set of validators commits new blocks: they take part in consensus by broadcasting votes signed with
+their consensus key, and a block is final once validators holding more than 2/3 of the bonded stake have signed it.
 
-Validator candidates can bond their own staking tokens and have the tokens "delegated", or staked, to them by token
-holders. The EVMOS is Evmos's native token. At its onset, Evmos launche with 150 validators. The validators are
-determined by who has the most stake delegated to them - the top 150 validator candidates with the most stake
-become part of the active Evmos validator set.
+Besides signing blocks, every bonded validator runs an **oracle client** next to its node. The client has three
+SteemVM-specific duties:
 
-Validators and their delegators will earn EVMOS as block provisions and tokens as transaction fees through execution of
-the Tendermint consensus protocol. Initially, transaction fees will be paid in EVMOS but in the future, any token in the
-Cosmos ecosystem will be valid as fee tender if it is whitelisted by governance. Note that validators can set commission
-on the fees their delegators receive as additional incentive.
+- **Bridge attestations.** The client watches the Steem blockchain and attests deposits to the `svm.bank` gateway,
+  name registrations, and the gateway's payouts. The chain acts on an event once validators holding at least 2/3 of
+  bonded voting power have attested the same facts.
+- **Price feed.** The client takes part in the commit-reveal price feed (`x/oracle/data`) for STEEM/USD, SBD/USD,
+  STEEM/SBD and Steem's own feed price, once per vote period of 600 blocks (about an hour).
+- **svm.bank multisig signer.** The client co-signs the `@svm.bank` multisig on Steem: it pays bridge-outs and keeps
+  `svm.bank`'s signer weights equal to each validator's share of bonded stake.
 
-## Pitfalls
+See [Run the oracle client](./oracle.mdx) and [The svm.bank multisig](./svm-bank-multisig.md) for the details.
 
-If validators double sign, are frequently offline or do not participate in governance, their staked EVMOS (including
-EVMOS of users that delegated to them) can be slashed. The penalty depends on the severity of the violation.
+Validator candidates bond their own STEEM and can have STEEM delegated to them by other holders. Up to 100
+validators (`max_validators`) can be in the active set, chosen by total stake. In December 2026 the active set has 13
+validators.
+
+There is no inflation on SteemVM: every STEEM on the chain was bridged in from Steem. Validators and their delegators
+earn from fees instead:
+
+- **Transaction fees.** Ordinary transaction fees are split 50% to stakers, 25% to the community pool and 25%
+  burned.
+- **Bridge fees.** The 0.25% bridge fee charged on deposits and bridge-outs goes 100% to stakers.
+
+Validators set a commission on the rewards their delegators receive.
+
+## Validator identity
+
+SteemVM has no anonymous validators. To create a validator you must prove you own a Steem account:
+
+- your validator's **moniker must be your Steem username**,
+- that username must have an **ACTIVE** link in SteemVM's name service pointing at your validator's own address, and
+- the validator's `details` field must carry the account's `owner`, `active` and `posting` **public** keys.
+
+The rule is enforced by a wrapper around the staking module (`app/stakinggate`), so it holds on every route a
+validator can be created or edited by: a direct transaction, authz, interchain accounts, governance, and the EVM
+staking precompile. The [mainnet guide](./mainnet.mdx) shows how to set up the link.
+
+## Slashing
+
+Validators can be slashed and jailed in two ways:
+
+- **Consensus faults (x/slashing).** Signing fewer than 50 of the last 100 blocks jails the validator for 10 minutes
+  and slashes 1% of its stake. Double-signing slashes 5% and tombstones the validator permanently.
+- **Oracle duty (x/oracle).** Price votes and bridge attestations are scored together once per oracle slash window.
+  A validator whose combined score falls below 50%, or that misses every bridge event or every price period in a
+  window, is slashed and jailed. From v0.0.9 the window is 14,400 blocks (about 1 day) and the slash is 1%.
+
+Slashing applies to the whole stake, including STEEM delegated by others. See the
+[Validator FAQ](./setup-and-configuration/faq.md) for the exact rules and how to unjail.
 
 ## Hardware
 
-Validators should set up a physical operation secured with restricted access. A good starting place, for example,
-would be co-locating in secure data centers.
+Mainnet validators run on ordinary cloud servers (for example a DigitalOcean Droplet). The installer warns if the
+server has less than:
 
-Validators should expect to equip their datacenter location with redundant power, connectivity, and storage backups.
-Expect to have several redundant networking boxes for fiber, firewall and switching and then small servers with redundant
-hard drive and failover. Hardware can be on the low end of datacenter gear to start out with.
+* 2 vCPU
+* 4 GB of RAM
+* 80 GB of SSD storage
 
-We anticipate that network requirements will be low initially. Bandwidth, CPU and memory requirements will rise as
-the network grows. Large hard drives are recommended for storing years of blockchain history.
+4 vCPU and 8 GB of RAM are recommended. The chain grows over time, so plan to add disk as it does.
 
 ### Supported OS
 
-We officially support macOS and Linux only in the following architectures:
+The supported way to run a validator is Docker Compose on Linux. The one-command installer (`install.sh`) supports
+Ubuntu and Debian; the DigitalOcean walkthrough uses Ubuntu 24.04 LTS. You can also build `steemvmd` from source on
+Linux. It needs Go and a C compiler, because the binary is built with CGO.
 
-* `darwin/arm64`
-* `darwin/x86_64`
-* `linux/arm64`
-* `linux/amd64`
+### Network
 
-### Minimum Requirements
+The only port a validator must open to the internet is the CometBFT p2p port `26656`. The node's RPC, REST, gRPC and
+EVM JSON-RPC ports are published on `127.0.0.1` only.
 
-To run mainnet or testnet validator nodes, you will need a machine with the following minimum hardware requirements:
+## What you need to start
 
-* 4 or more physical CPU cores
-* At least 500GB of NVME SSD disk storage. Hard drive I/O speed is crucial!
-* At least 32GB of memory (RAM)
-* At least 100mbps network bandwidth
+* A Steem account whose username becomes your validator's name, and its **active** private key. The active key pays
+  the 0.001 STEEM name registration and runs your oracle's `svm.bank` signer. You never need the owner key, the
+  posting key or the master password.
+* About 415 STEEM on that Steem account. The default setup bridges in 414 STEEM, stakes 400 STEEM and leaves the rest
+  liquid for fees.
+* A server that meets the hardware above.
 
-As the usage of the blockchain grows, the server requirements may increase as well, so you should have a plan for
-updating your server as well.
-
-## Get Involved
+## Before you start
 
 :::tip
-Seek legal advice if you intend to run a validator.
+Seek legal advice before running a validator.
 :::
 
-Set up a dedicated validator's website, social profile (eg: X (formerly Twitter)) and signal your intention to become a validator on
-Discord. This is important since users will want to have information about the entity they are staking their EVMOS to.
+Your Steem account is your public identity as a validator and delegators will look it up, so keep its profile up to
+date and announce your validator on Steem.
 
-## Community
-
-Discuss the finer details of being a validator and seek advise from the rest of the validator community on our
-[Discord](https://discord.gg/evmos).
+The validator guide in the repository is the reference for every step:
+[`Instructions/README.md`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/Instructions/README.md).
+To report a security issue, follow the
+[security policy](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/SECURITY.md): don't open
+a public issue.

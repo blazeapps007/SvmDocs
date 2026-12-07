@@ -1,97 +1,134 @@
 # Smart Contracts
 
-Since the introduction of Ethereum in 2015,
-the ability to control digital assets through [smart contracts](https://ethereum.org/en/smart-contracts/)
-has attracted a large community of developers
-to build decentralized applications on the Ethereum Virtual Machine (EVM).
-This community is continuously creating extensive tooling and introducing standards,
-which are further increasing the adoption rate of EVM-compatible technology.
+SteemVM runs a full Ethereum Virtual Machine (EVM), provided by [cosmos/evm](https://github.com/cosmos/evm),
+next to the Cosmos SDK modules that run the Steem bridge. Anything you can deploy on Ethereum you can deploy
+on SteemVM: the same [smart contracts](https://ethereum.org/en/smart-contracts/), written in the same
+languages, deployed and called with the same tools (Remix, Hardhat, Foundry, ethers.js, viem, MetaMask) over the
+standard [Ethereum JSON-RPC](../api/ethereum-json-rpc/index.md).
 
-Whether you are building new use cases on Evmos
-or porting an existing dApp from another EVM-based chain (e.g. Ethereum),
-you can easily build and deploy EVM smart contracts on Evmos to implement the core business logic of your dApp.
-Evmos is fully compatible with the EVM,
-so it allows you to use the same tools (Solidity, Remix, Oracles, etc.)
-and APIs (i.e. Ethereum JSON-RPC) that are available on the EVM.
+What is different is the money and what your contracts can reach:
 
-Leveraging the interoperability of Cosmos chains,
-Evmos enables you to build scalable cross-chain applications within a familiar EVM environment.
-Learn about the essential components when building and deploying EVM smart contracts on Evmos below.
+- **Gas is paid in STEEM.** STEEM is the chain's native coin, bridged 1:1 from the Steem blockchain. Its base
+  denomination `asteem` has 18 decimals, so in the EVM `1 asteem` is exactly `1 wei` and `1 STEEM` is
+  `10^18` wei. Every STEEM on SteemVM was bridged in from Steem; there is no inflation.
+- **SBD is an ERC-20.** Bridged SBD lives at a fixed address,
+  `0x0000000000000000000000000000000000000901`. See [SBD ERC-20](./sbd-erc20/sbd-erc20.md).
+- **Contracts can talk to Steem.** Precompiled contracts let a contract resolve Steem account names, bridge
+  STEEM back to a Steem account, and read the validators' STEEM and SBD prices. See
+  [Steem integration](./steem-integration.md) and [Precompiles](./precompiles/precompiles.md).
 
-## Build with Solidity
+## Network parameters
 
-You can develop EVM smart contracts on Evmos using [Solidity](https://github.com/ethereum/solidity).
-Solidity is also used to build smart contracts on Ethereum.
-So if you have deployed smart contracts on Ethereum (or any other EVM-compatible chain)
-you can use the same contracts on Evmos.
+| Parameter | Value |
+| --- | --- |
+| EVM chain ID | `81630` (`0x13ede`) |
+| Public JSON-RPC (HTTPS) | `https://evm.steemvmscan.com` |
+| Public JSON-RPC (WebSocket) | `wss://evm-ws.steemvmscan.com` |
+| Your own node | `http://localhost:8545` (HTTP), `ws://localhost:8546` (WebSocket) |
+| Currency symbol / decimals | `STEEM` / `18` |
+| EVM explorer | [evmscan.steemvmscan.com](https://evmscan.steemvmscan.com) |
+| Block time | about 6 seconds, final once committed (CometBFT) |
 
-Since it is the most widely used smart contract programming language in Blockchain,
-Solidity comes with well-documented and rich language support.
-Head over to our list of Tools and IDE Plugins to help you get started.
+Use the WebSocket endpoint for `eth_subscribe` and other subscriptions.
+SteemVM has no public testnet at this time: test on a [local network](../testnet/index.mdx) first, then deploy
+to [mainnet](../mainnet.md).
 
-### EVM Extensions
+## Gas and fees
 
-EVM Extensions are precompiled contracts that are built into the Ethereum Virtual Machine (EVM).
-Each offers specific functionality, that can be used by other smart contracts.
-Generally, they are used to perform operations that are either not possible
-or would be too expensive to perform with a regular smart contract
-implementation, such as hashing, elliptic curve cryptography, and modular exponentiation.
+- **Gas price floor: 1 gwei** (`1000000000 asteem`). The EIP-1559 base fee never goes below the feemarket's
+  `min_gas_price` of 1 gwei. Blocks have no gas limit (`max_gas` is `-1`), so the base fee does not climb with
+  load and in practice stays at 1 gwei. A transaction priced below the floor is rejected.
+- **Per-transaction gas cap: 16,777,216 (2^24).** From release v0.0.9 the Osaka rules apply, including
+  [EIP-7825](https://eips.ethereum.org/EIPS/eip-7825): a single transaction may use at most 16,777,216 gas.
+  A deployment that needs more must be split, for example into libraries or a factory that deploys in
+  several transactions.
+- **Fee split.** Ordinary transaction fees go 50% to stakers, 25% to the community pool and 25% are burned.
 
-By adding custom EVM extensions to Ethereum's basic feature set,
-Evmos allows developers to use previously unavailable functionality in smart contracts, like staking and governance operations.
-This will allow more complex smart contracts to be built on Evmos
-and further improves the interoperability between Cosmos and Ethereum.
-It also is a key feature to achieve Evmos' vision of being the definitive dApp
-chain, where any dApp can be deployed once and users can interact with
-a wide range of different blockchains natively.
+At 1 gwei, a transaction that uses 1,000,000 gas costs 0.001 STEEM.
 
-To enable the described functionalities, Evmos introduces so-called *stateful* precompiled smart contracts,
-which can perform a state transition,
-as opposed to those offered by the standard Go-Ethereum implementation,
-which can only read state information.
-This is necessary because an operation like e.g. staking tokens
-will ultimately change the chain state.
+:::tip
+**Note**: Mainnet launched on release v0.0.8 (cosmos/evm v0.7.3, Prague rules). Release v0.0.9
+(cosmos/evm v0.7.5) turns on Osaka at its upgrade height: the 2^24 per-transaction gas cap, the `CLZ`
+opcode, the new `MODEXP` bounds and pricing, and the `P256VERIFY` precompile at `0x0100` as go-ethereum
+implements it. Keep each transaction under the cap so it works both before and after the upgrade.
+:::
 
-View a list of available evm extensions [here](./list-evm-extensions.md).
+Nodes run with the shipped `app.toml` (`allow-unprotected-txs = false`) only accept replay-protected
+([EIP-155](https://eips.ethereum.org/EIPS/eip-155)) transactions. Current wallets and frameworks sign this
+way when they know the chain ID, so set chain ID `81630` in your configuration.
 
-### Oracles
+## Deploy with Remix
 
-Blockchain oracles provide a way for smart contracts to access external information,
-such as price feeds from financial exchanges or carbon emission measurements.
-They serve as bridges between blockchains and the outside world.
+1. Add SteemVM to MetaMask (see [Connect to SteemVM mainnet](../mainnet.md)) and fund the account with
+   STEEM (see [Get STEEM](../get-steem/index.mdx)).
+2. Open [Remix](https://remix.ethereum.org), write or load your contract and compile it.
+3. In *Deploy & run transactions*, pick **Injected Provider - MetaMask** as the environment, with MetaMask
+   switched to SteemVM (chain ID 81630).
+4. Deploy and confirm in MetaMask. The contract shows up on
+   [evmscan.steemvmscan.com](https://evmscan.steemvmscan.com).
 
-Head over to our [Oracles section](./oracles) to find out
-how smart contracts can make use of oracles on Evmos for real-life activities
-such as insurance, borrowing, lending, or gaming.
+## Deploy with Hardhat
 
-## Deploy with Ethereum JSON-RPC
+```js
+// hardhat.config.js
+require("@nomicfoundation/hardhat-toolbox");
 
-Evmos is fully compatible with the [Ethereum JSON-RPC](./../../develop/api/ethereum-json-rpc/) APIs,
-allowing you to deploy and interact with smart contracts on Evmos
-and connect with existing Ethereum-compatible web3 tooling.
-This gives you direct access to reading Ethereum-formatted transactions
-or sending them to the network which otherwise wouldn't be possible on a Cosmos chain, such as Evmos.
+module.exports = {
+  solidity: "0.8.28",
+  networks: {
+    steemvm: {
+      url: "https://evm.steemvmscan.com", // or http://localhost:8545 for your own node
+      chainId: 81630,
+      accounts: [process.env.PRIVATE_KEY],
+    },
+  },
+};
+```
 
-You can connect to the Evmos [Testnet](./testnet)
-to deploy and test your smart contracts before moving to Mainnet.
+```bash
+npx hardhat run scripts/deploy.js --network steemvm
+```
 
-### Block Explorers
+## Deploy with Foundry
 
-You can use [block explorers](./block-explorers)
-to view and debug interactions with your smart contracts deployed on Evmos.
-Block explorers index blocks and their transactions
-so that you can search for real-time and historical information about the blockchain,
-including data related to blocks, transactions, addresses, and more.
+```bash
+# Should print 81630
+cast chain-id --rpc-url https://evm.steemvmscan.com
 
-### Contract Verification
+forge create src/Counter.sol:Counter \
+  --rpc-url https://evm.steemvmscan.com \
+  --private-key $PRIVATE_KEY \
+  --broadcast
 
-Once deployed, smart contract data is deployed as non-human readable EVM bytecode.
-You can use [contract verification tools](./tools/contract-verifications)
-that publish and verify your original Solidity code
-to prove to users that they are interacting with the correct smart contract.
+# Native STEEM balance, in ether units (STEEM)
+cast balance 0xYourAddress --rpc-url https://evm.steemvmscan.com --ether
+```
 
-## Evmos Features
+## Accounts and addresses
 
-The core protocol team is continuously building features
-that enhance the experience of smart contract developers on Evmos.
-Head over to our Mainnet sections to learn more about these functionalities.
+SteemVM accounts use `eth_secp256k1` keys (BIP44 coin type 60, path `m/44'/60'/0'/0/0`), the same keys as
+Ethereum. Every account has two spellings of the same 20 bytes: the `0x…` address your contracts see and a
+`steem1…` bech32 address used by Cosmos tools. A contract can convert between them with the
+[bech32 precompile](./list-precompiles.md) at `0x0000000000000000000000000000000000000400`.
+
+## Precompiles
+
+Precompiles are contracts built into the chain at fixed addresses. Besides Ethereum's own (`ecRecover`,
+`SHA256`, `MODEXP`, the BN254 and BLAKE2 ones, ...), SteemVM ships stateful precompiles from cosmos/evm for
+staking, distribution, governance, bank, slashing and IBC, and its own for the Steem bridge, the name service
+and the price feed. Stateful precompiles can change chain state (for example `delegate` or `bridgeOut`), not
+just read it. See the [list of precompiles](./list-precompiles.md) and the
+[precompile reference](./precompiles/precompiles.md).
+
+## Oracles
+
+The validators run an on-chain price feed for STEEM and SBD. Contracts read it through the `oracledata`
+precompile at `0x0000000000000000000000000000000000000902`. See [Oracles](../oracles/index.md) and
+[`oracledata`](./precompiles/oracledata.md).
+
+## Explore and verify
+
+Use the [block explorers](../block-explorers/index.md) to look at transactions, logs and contracts:
+[evmscan.steemvmscan.com](https://evmscan.steemvmscan.com) for EVM activity and
+[steemvmscan.com](https://steemvmscan.com) for Cosmos transactions. To publish your source code next to the
+bytecode, see [contract verification](../tools/contract-verifications.md).

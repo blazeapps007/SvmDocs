@@ -2,34 +2,72 @@
 sidebar_position: 6
 ---
 
-# Evmos Client Integrations
+# SteemVM Client Integrations
 
-Client integration libraries play a crucial role in blockchain technology by making it easier for developers to interact
-with the blockchain network. Libraries abstract away complexities and provide integrations and methods to allow developers
-to create product in a more consistent manner.
+Client integration libraries play a crucial role in blockchain technology by making it easier for developers to
+interact with the blockchain network. Libraries abstract away complexities and provide integrations and methods to
+allow developers to create products in a more consistent manner.
 
-## Evmos-specific Client Integrations
-
-Evmos-specific libraries are useful in aiding developers speed up development by providing interfaces, types, and methods
-to signing, address converter (between `eth` and `evmos` addresses), and `EIP-712` transaction generator. There are two
-library bindings, in Javascript/Typescript and Python.
-
-- [EvmosJS](https://github.com/evmos/evmosjs) - is the official Evmos client Typescript library. This library contains
- several packages:
-    - [Address Converter](https://www.npmjs.com/package/@evmos/address-converter)
-    - [EIP-712](https://www.npmjs.com/package/@evmos/eip712)
-    - [Proto](https://www.npmjs.com/package/@evmos/proto)
-    - [Provider](https://www.npmjs.com/package/@evmos/provider)
-    - [Transactions](https://www.npmjs.com/package/@evmos/transactions)
-- [PyEvmos](https://github.com/sterliakov/pyevmos) - is a community-led Python library developed by [sterliakov](https://github.com/sterliakov)
+SteemVM has two interfaces: the Ethereum JSON-RPC (for EVM transactions, contracts and the precompiles) and the Cosmos
+SDK interfaces (CometBFT RPC, REST and gRPC, for Cosmos transactions and module queries). Most dApps only need the
+first.
 
 ## Ethereum Client Integrations
 
-EthersJS and Web3JS are two most commonly used libraries in dApp development. Developer uses these libraries to interact
-with blockchain and query JSON-RPC data, for example. Additionally, both of these libraries contain utilities to aid in
-task like converting large numbers (BigNumber).
+ethers.js, viem and web3.js are the most commonly used libraries in dApp development. Use them with SteemVM exactly as
+with any EVM chain: connect to `https://evm.steemvmscan.com` (chain ID `81630`) or to a wallet such as MetaMask.
+They also contain utilities for tasks like handling 18-decimal amounts (STEEM has 18 decimals on SteemVM, like ETH).
 
-- [Ethers.js](https://docs.ethers.org/v5/) is the latest JS library that aims to be a complete and compact library for
-interacting with the Ethereum Blockchain and its ecosystem.
-- [web3js](https://web3js.readthedocs.io/en/v1.8.2/) is a collection of libraries that allow you to interact with a local
-or remote ethereum node using HTTP, IPC or WebSocket.
+- [ethers.js](https://docs.ethers.org/) aims to be a complete and compact library for interacting with the Ethereum
+blockchain and its ecosystem.
+- [viem](https://viem.sh/) is a TypeScript interface for Ethereum with typed contract calls and wallet clients.
+- [web3.js](https://docs.web3js.org/) is a collection of libraries that allow you to interact with a local or remote
+Ethereum node using HTTP, IPC or WebSocket.
+
+Everything SteemVM-specific is also reachable through these libraries, because it is exposed as precompiled contracts:
+the bridge and name service (`0x…0900`), the price feed (`0x…0902`), the SBD ERC-20 (`0x…0901`) and the Cosmos
+modules (staking, distribution, governance, bank, IBC). Load the ABI and call them like any other contract. For
+example, with ethers.js:
+
+```js
+import { ethers } from "ethers";
+
+const provider = new ethers.JsonRpcProvider("https://evm.steemvmscan.com");
+const bridge = new ethers.Contract(
+  "0x0000000000000000000000000000000000000900",
+  ["function resolveName(string steemAccount) view returns (address addr, uint64 registrationId, uint64 linkedAt)"],
+  provider,
+);
+
+const [addr] = await bridge.resolveName("alice");
+console.log(addr); // the SteemVM address linked to @alice, or the zero address
+```
+
+See the [list of precompiles](/develop/smart-contracts/list-precompiles) for the interfaces.
+
+## Cosmos Client Integrations
+
+There is no official SteemVM client SDK for Cosmos transactions. If you need them (for example to sign a
+`MsgBridgeOut` for SBD, or a staking message from a backend), note that SteemVM accounts use the `eth_secp256k1` key
+type (coin type 60), not Cosmos' usual `secp256k1`:
+
+- **Keplr** signs Cosmos transactions with these keys, using the chain's registered configuration (see
+[Wallet Integration](/develop/wallet-integration)).
+- **CosmJS**: [`@cosmjs/proto-signing`](https://github.com/cosmos/cosmjs) handles transaction building and
+broadcasting, but needs a custom signer for `eth_secp256k1` (Keccak-256 digest,
+`/cosmos.evm.crypto.v1.ethsecp256k1.PubKey` public keys).
+- **Reference code:** SteemVM's own off-chain oracle clients sign Cosmos transactions in
+[Go](https://github.com/blazeapps007/SteemVirtualMachine-EVM/tree/release/v0.0.9/oracle/go),
+[Python](https://github.com/blazeapps007/SteemVirtualMachine-EVM/tree/release/v0.0.9/oracle/python) and
+[JavaScript](https://github.com/blazeapps007/SteemVirtualMachine-EVM/tree/release/v0.0.9/oracle/js) (CosmJS plus a
+custom `OfflineDirectSigner`). The exact signing rules are documented in
+[`oracle/PROTOCOL.md`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/oracle/PROTOCOL.md).
+- **The CLI:** `steemvmd` covers every transaction and query. See the [CLI](/protocol/steemvmd-cli) docs.
+
+### Address conversion
+
+A `0x…` address and a `steem1…` address are two encodings of the same 20 bytes, so conversion is a plain bech32
+encode/decode with the `steem` prefix. You can also convert with:
+
+- the `bech32` precompile at `0x0000000000000000000000000000000000000400`, from a contract or any EVM library;
+- `steemvmd debug addr <address>`, which prints the hex and bech32 forms.

@@ -4,89 +4,131 @@ sidebar_position: 0
 
 # Technical Architecture
 
-Evmos is a scalable Proof-of-Stake blockchain that is fully compatible and
-interoperable with the Ethereum Virtual Machine (EVM). It is built using the [Cosmos SDK](https://github.com/cosmos/cosmos-sdk/)
-which runs on top of the [CometBFT](https://github.com/cometbft/cometbft)
-(a fork of [Tendermint Core](https://docs.tendermint.com/)) consensus engine,
-to accomplish fast finality, high transaction throughput and short block times (~2 seconds).
+SteemVM (Steem Virtual Machine) is a Proof-of-Stake blockchain that brings the Steem blockchain's STEEM token
+onto a smart-contract platform that is fully compatible with the Ethereum Virtual Machine (EVM).
+It is built with the [Cosmos SDK](https://github.com/cosmos/cosmos-sdk/) (v0.54.4)
+and runs on the [CometBFT](https://github.com/cometbft/cometbft) consensus engine (v0.39.4),
+which gives it instant finality and ~6 second blocks.
+The Ethereum execution layer comes from [cosmos/evm](https://github.com/cosmos/evm) (v0.7.5 in release v0.0.9).
 
-This architecture allows users to perform both Cosmos and EVM formatted transactions,
-developers to scale EVM dApps cross-chain via [IBC](https://cosmos.network/ibc),
-and tokens and assets in the network to come from different independent sources.
+Steem is a fast, fee-less social blockchain, but it has no virtual machine: you cannot write contracts against STEEM.
+SteemVM fixes that. STEEM sent to the gateway account `@svm.bank` on Steem is attested by SteemVM's validators and
+minted 1:1 as `asteem`, the chain's native gas and staking token (SBD is bridged the same way, as `asbd`).
+From there it behaves like any EVM-native asset: send it from MetaMask, use it in Solidity contracts, stake it,
+or bridge it back out to Steem.
 
-Evmos enables these key features by:
+Users can send both Cosmos and Ethereum transactions, and developers can use existing Ethereum tooling (MetaMask,
+Remix, Hardhat, Foundry, ethers.js) unchanged. SteemVM achieves this by:
 
-* Leveraging [modules](https://docs.cosmos.network/v0.47/build/building-modules/intro)
-and other mechanisms implemented by the [Cosmos SDK](https://docs.cosmos.network/).
-* Implementing CometBFT's Application Blockchain Interface ([ABCI](https://docs.tendermint.com/master/spec/abci/))
+* Using the standard [modules](https://docs.cosmos.network/sdk/v0.53/build/building-modules/intro)
+of the [Cosmos SDK](https://docs.cosmos.network/) for accounts, staking, governance and distribution.
+* Implementing CometBFT's Application Blockchain Interface ([ABCI](https://docs.cometbft.com/v0.38/spec/abci/))
 to manage the blockchain.
-* Utilizing [`geth`](https://github.com/ethereum/go-ethereum) as a library to promote code reuse and improve maintainability.
-* Exposing a fully compatible Web3 [JSON-RPC](./../develop/api/ethereum-json-rpc/methods) layer
-for interacting with existing Ethereum clients and tooling (Metamask, Remix, Truffle, etc).
+* Using [`go-ethereum`](https://github.com/ethereum/go-ethereum) (through cosmos/evm) as a library for EVM execution.
+* Exposing a fully compatible Ethereum [JSON-RPC](/develop/api/ethereum-json-rpc/methods) layer
+for existing Ethereum clients and tooling.
+* Adding its own modules for the Steem bridge, a Steem name service, validator identity and an on-chain price feed.
 
-The sum of these features allows developers to leverage existing Ethereum ecosystem tooling and
-software to seamlessly deploy smart contracts which interact with the rest of the Cosmos
-[ecosystem](https://cosmos.network/ecosystem).
+## Chain at a glance
+
+| | |
+| :-- | :-- |
+| Cosmos chain ID | `SteemVM-Manaslu-81630` |
+| EVM chain ID | `81630` (`0x13ede`) |
+| Native token | STEEM, base denom `asteem` (18 decimals) |
+| Bridged SBD | `asbd` (18 decimals), also an ERC-20 at `0x0000000000000000000000000000000000000901` |
+| Address prefix | `steem` (`steem1…`, `steemvaloper1…`, `steemvalcons1…`) |
+| Key type | `eth_secp256k1`, BIP44 coin type 60 (MetaMask-compatible) |
+| Inflation | none: every STEEM on the chain was bridged in from Steem |
+| Gateway on Steem | `@svm.bank`, a multisig held by the validators |
 
 ## Cosmos SDK
 
-Evmos enables the full composability and modularity of the [Cosmos SDK](https://docs.cosmos.network/).
-As a Cosmos chain, Evmos is a sovereign blockchain with its own native token,
-that can connect to other chains through IBC. It includes standard modules from the Cosmos SDK,
-that work side to side with Evmos-specific modules, built by the Evmos core development team.
-Check out the [list of modules](modules/index.md) to get an overview of what each module is responsible for.
+SteemVM is a sovereign Cosmos SDK chain with its own validator set and native token.
+It uses the standard SDK modules (auth, bank, staking, distribution, gov, slashing, authz, feegrant, upgrade, vesting
+and others), the cosmos/evm modules (`evm`, `feemarket`, `erc20`), the IBC modules, and its own modules:
 
-## CometBFT & ABCI
+* **`steembridge`** (Go package `x/oracle/bridge`): the Steem↔SteemVM bridge, the Steem name service
+  and the validator identity check.
+* **`oracledata`** (`x/oracle/data`): a commit-reveal price feed for STEEM/USD, SBD/USD, STEEM/SBD
+  and Steem's feed price.
+* **`oracle`** (`x/oracle`): one slashing engine for both oracle duties (price feed and bridge attestations).
 
-[CometBFT](https://github.com/cometbft/cometbft) consists of two chief technical components:
+Check out the [list of modules](modules/index.md) to see what each module does.
+
+## CometBFT and ABCI
+
+[CometBFT](https://github.com/cometbft/cometbft) (formerly Tendermint Core) consists of two chief technical components:
 a blockchain consensus engine and a generic application interface.
-The consensus engine ensures that the same transactions
-are recorded on every machine in the same order.
-The application interface, called the [Application Blockchain Interface (ABCI)](https://docs.tendermint.com/master/spec/abci/),
-enables the transactions to be processed in any programming language.
+The consensus engine ensures that the same transactions are recorded on every machine in the same order.
+The application interface, the [Application Blockchain Interface (ABCI)](https://docs.cometbft.com/v0.38/spec/abci/),
+lets the state machine (`steemvmd`) run as an application that CometBFT drives.
 
-CometBFT has evolved to be a general-purpose blockchain consensus engine that
-can host arbitrary application states. Since it can replicate arbitrary
-applications, it can be used as a plug-and-play replacement for the consensus
-engines of other blockchains. Evmos is an example of an ABCI application
-replacing Ethereum's PoW via CometBFT's consensus engine.
+CometBFT is a Byzantine fault tolerant engine: a block is final as soon as validators holding more than 2/3
+of the voting power have signed it. There are no forks and no probabilistic finality as on proof-of-work chains.
 
-Another example of a cryptocurrency application built on CometBFT is the Cosmos
-network. CometBFT can decompose the blockchain design by offering a very
-simple API (ie. the ABCI) between the application process and consensus process.
+## Steem bridge
 
-## EVM Compatibility
+The bridge is **attestation-based**, not a light client. Every bonded validator runs an off-chain oracle client that
+watches Steem's last irreversible block and submits attestations to SteemVM. An event resolves once validators
+holding at least **2/3 of the bonded voting power** have attested the same facts.
 
-Evmos enables EVM compatibility by implementing various components
-that together support all the EVM state transitions
-while ensuring the same developer experience as Ethereum:
+* **Bridge in:** send STEEM or SBD on Steem to `svm.bank` with the memo `svm-deposit <address>` (or just the address,
+  `steem1…` or `0x…`). Once attested, the chain mints `asteem` or `asbd` to that address, minus a 0.25% bridge fee.
+* **Bridge out:** `MsgBridgeOut` (or the `bridgeOut` function of the steembridge precompile, for STEEM) burns the
+  coins and records a withdrawal. The validators' oracle clients pay it from `svm.bank` as one Steem transaction,
+  signed through the validator multisig, and then attest the payout. A withdrawal nobody pays within about 3.5 days
+  is refunded automatically.
+* **No unbacked supply:** the chain never lets more of an asset be bridged out than was bridged in.
 
-- Ethereum's transaction format as a Cosmos SDK `Tx` and `Msg` interface
-- Ethereum's `secp256k1` curve for the Cosmos Keyring
-- `StateDB` interface for state updates and queries
-- [JSON-RPC](../develop/api/ethereum-json-rpc) client for interacting with the EVM
+See the [steembridge module](/protocol/modules/steembridge) for the details,
+and [svm.bank multisig](/validate/svm-bank-multisig) for how payouts are signed.
 
-Most components are implemented in the [EVM module](modules/evm.md)
-To achieve a seamless developer UX, however, some of the components are implemented
-outside of the module.
+## Name service and validator identity
 
-If you want to learn more about how Evmos achieves EVM compatibility as a Cosmos chain,
-we recommend understanding the following concepts:
+A Steem user links their username to a SteemVM address by sending `0.001 STEEM` to `svm.bank` with the memo
+`svm-register <address>`. Validators attest the transfer, and the owner of the address then confirms the link
+(`MsgConfirmName`, or `confirmName` on the precompile). Contracts can resolve a Steem username on-chain.
+
+The name service is also how SteemVM knows who its validators are. A validator's moniker must be an active Steem
+name owned by its operator account, and its `details` must carry that Steem account's owner, active and posting
+public keys. The rule is enforced inside x/staking's message server (`app/stakinggate`), so it holds on every route:
+direct transactions, authz, interchain accounts, governance and the staking precompile.
+There are no anonymous validators.
+
+## Price oracle
+
+Validators also run a commit-reveal price feed (`x/oracle/data`). Every 600 blocks they submit prices for
+STEEM/USD and SBD/USD (from CoinMarketCap or CoinGecko) and STEEM/SBD and Steem's feed price (from a Steem node).
+The chain stores the power-weighted median once validators holding at least 50% of the bonded power have voted.
+Contracts read the prices through the `oracledata` precompile at `0x0000000000000000000000000000000000000902`.
+See the [oracle module](/protocol/modules/oracle) and [Run the oracle client](/validate/oracle).
+
+## EVM compatibility
+
+SteemVM supports all EVM state transitions with the same developer experience as Ethereum, including:
+
+* Ethereum's transaction format, wrapped as a Cosmos SDK `MsgEthereumTx`
+* Ethereum's `secp256k1` keys (`eth_secp256k1`) in the Cosmos keyring, so one key works in MetaMask and the CLI
+* A `StateDB` for EVM state updates and queries
+* The Ethereum [JSON-RPC](/develop/api/ethereum-json-rpc) API for wallets and tooling
+* The Osaka hardfork rules from release v0.0.9 (including the EIP-7825 per-transaction gas cap of 16,777,216)
+* Precompiled contracts that expose staking, distribution, governance, bank, IBC, the Steem bridge
+  and the price feed to Solidity (see the [list of precompiles](/develop/smart-contracts/list-precompiles))
+
+Most of this lives in the [EVM module](modules/evm.md). For how EVM compatibility works on a Cosmos chain, read:
 
 * [Accounts](./concepts/accounts.md)
 * [Gas and Fees](./concepts/gas-and-fees.md)
-* [Token representations](./concepts/tokens.md)
+* [Tokens](./concepts/tokens.md)
 * [Transactions](./concepts/transactions.md)
 
 ## Contributing
 
-There are several ways to contribute to the Evmos core protocol. To get some hands-on experience,
-we recommend you spin up a local Evmos node using the [Evmos CLI](./protocol/evmos-cli)
-and interact with it through queries and transactions using the supported [clients](../develop/api#clients).
+Start by running a local node with the [SteemVM CLI](/protocol/steemvmd-cli) and interacting with it through the
+supported [clients](/develop/api). Then you can:
 
-Then if you're hooked you can
-
-* Contribute open-source to [issues on GitHub](https://github.com/evmos/evmos/issues)
-using the [Evmos Contributor Guideline](https://github.com/evmos/evmos/blob/main/CONTRIBUTING.md)
-* Apply to [open positions at Evmos](https://boards.eu.greenhouse.io/evmos)
-* Search for [bugs and earn a bounty](bugs.md)
+* Read the source and open issues in the
+  [SteemVM repository](https://github.com/blazeapps007/SteemVirtualMachine-EVM)
+* [Run a validator](/validate/mainnet) and its oracle client
+* [Report bugs](bugs.md), security issues included (all reports are public)

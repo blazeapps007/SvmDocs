@@ -4,76 +4,123 @@ sidebar_position: 8
 
 # Mainnet
 
-Before real users begin to transact with actual funds on your dApp, it is important to take into account certain factors
-when launching it on Mainnet. Although moving your dApp from Testnet to Mainnet may be a straightforward process of
-deploying your contracts to the Mainnet network, ensuring success and enhancing the exposure of your dApp may require
-additional business development efforts. Here is an overview of some of the key factors to consider.
+SteemVM mainnet (Cosmos chain ID `SteemVM-Manaslu-81630`, EVM chain ID `81630`) is the only public SteemVM network.
+There is no public testnet, so test locally first (see [Testnet](/develop/testnet)) and then deploy to mainnet. This
+page covers how to connect and what to consider before real users transact with real funds on your dApp.
 
 :::note
-An Evmos validator, Stakely.io, runs a [faucet](https://stakely.io/en/faucet/evmos-evm) for builders to request dust.
+There is no faucet. Every STEEM on SteemVM was bridged in from the Steem blockchain, so to pay for gas you bridge a
+small amount of STEEM from Steem first. See [Get STEEM](/develop/get-steem).
 :::
+
+## Connect to mainnet
+
+Add SteemVM to MetaMask (or any EVM wallet) with these values. The network is also listed on
+[Chainlist](https://chainlist.org/chain/81630), which can add it for you.
+
+| Field                 | Value                                      |
+| --------------------- | ------------------------------------------ |
+| Network name          | SteemVM                                    |
+| RPC URL               | `https://evm.steemvmscan.com`              |
+| Chain ID              | `81630` (`0x13ede`)                        |
+| Currency symbol       | `STEEM`                                    |
+| Currency decimals     | `18`                                       |
+| Block explorer URL    | `https://evmscan.steemvmscan.com`          |
+
+Other public endpoints maintained by the SteemVM team:
+
+| Endpoint                  | URL                               |
+| ------------------------- | --------------------------------- |
+| EVM JSON-RPC (WebSocket)  | `wss://evm-ws.steemvmscan.com`    |
+| CometBFT RPC              | `https://rpc.steemvmscan.com`     |
+| Cosmos REST (LCD)         | `https://api.steemvmscan.com`     |
+| Cosmos explorer           | <https://steemvmscan.com>         |
+| EVM explorer              | <https://evmscan.steemvmscan.com> |
+
+The full list, including what is *not* offered publicly (gRPC), is on the [Networks](/develop/api/networks) page.
+For heavy or production traffic, consider running your own node and pointing your dApp at its JSON-RPC
+(`http://localhost:8545`).
 
 ## Deployment
 
-You can deploy your contracts on Mainnet using the [JSON-RPC](../develop/smart-contracts#deploy-with-ethereum-json-rpc).
-This is the same procedure as on Testnet, but instead targeting the [Mainnet network endpoints](./../develop/api/networks).
-Before you do so, have a look at the following considerations.
+You deploy contracts on mainnet through the [Ethereum JSON-RPC](/develop/smart-contracts), exactly as on any other EVM
+chain: point Hardhat, Foundry, Remix or your script at `https://evm.steemvmscan.com` with chain ID `81630`. Contract
+creation is permissionless. Before you do so, have a look at the following considerations.
 
 ### Security
 
-Thoroughly test your smart contracts on the Evmos Testnet to ensure it operates as intended. Comprehensive tests should
-ensure all functions, error handling, and edge cases are covered.
+Thoroughly test your smart contracts on a [local network](/develop/testnet) to ensure they operate as intended.
+Comprehensive tests should cover all functions, error handling and edge cases.
 
-Whenever possible, perform a comprehensive security audit of the smart contract code to identify and eliminate any
-potential vulnerabilities or weaknesses. This is especially vital for the mainnet, as the code will be accessible to
-everyone and any security flaws could result in substantial losses. Learn about the common vulnerabilities and contract
-security practices. External auditors can also help optimize your contract's performance.
+Whenever possible, have the contract code audited to identify and eliminate potential vulnerabilities. This is
+especially vital on mainnet, as the code is visible to everyone and any security flaw could result in substantial
+losses. Learn about the common vulnerabilities and contract security practices.
 
-Ensure proper management of contract ownership and consider implementing a multi-sig mechanism for increased security.
-This will allow you to maintain deployment ownership within your team instead of one specific owner that might leave the
-team.
+Ensure proper management of contract ownership and consider a multisig owner for increased security. This keeps
+deployment ownership within your team instead of with one person who might leave.
 
-Last but not least, verify that any external libraries or dependencies used by the contract are up-to-date and secure.
+Last but not least, verify that any external libraries or dependencies used by the contract are up to date and secure.
 
 ### Contract upgradeability
 
-Consider the possibility of upgrading the contract in the future and implement upgrade mechanisms if needed. This will
-enable you to make changes to the contract without having to redeploy it, creating a new contract.
+Consider whether the contract will need to change in the future and implement an upgrade mechanism (for example a
+proxy pattern) if needed. This lets you change the logic without moving users to a newly deployed contract.
 
 ### Costs
 
-Evaluate the gas costs associated with deploying and executing the smart contract, including the cost of deploying the
-contract and executing its functions are sufficient or efficient for end users.
+Evaluate the gas cost of deploying the contract and of executing its functions, so they stay affordable for end users.
+On SteemVM gas is paid in STEEM (`asteem`, 18 decimals, so `1 gwei` = `10^9 asteem`). The minimum gas price is
+1 gwei, and because blocks have no gas limit the EIP-1559 base fee stays at that floor. See
+[Gas and Fees](/protocol/concepts/gas-and-fees) for details.
+
+:::tip
+From release v0.0.9 the Osaka hard fork rules apply, including EIP-7825: a single transaction can use at most
+16,777,216 gas. Keep very large deployments and batch operations under that cap.
+:::
+
+### Contract verification
+
+Verify your contract source on the EVM explorer so users can read and interact with it. See
+[Contract Verification](/develop/tools/contract-verifications).
 
 ### Contract documentation
 
-Provide clear and comprehensive documentation for the contract, including its purpose, functions, and potential risks.
-This will assist users in understanding how to use the contract and make it easier for other developers to review and
-contribute to the code.
+Provide clear and comprehensive documentation for the contract, including its purpose, functions and potential risks.
+This helps users understand how to use the contract and makes it easier for other developers to review and contribute
+to the code.
 
 ## Token distribution
 
-You're dApp might issue an ERC-20 token, e.g. to give token holders additional benefits. In this case, you will need to
-decide on how to distribute them and what kind of narrative you want to create.
+Your dApp might issue an ERC-20 token, e.g. to give token holders additional benefits. In this case, you will need to
+decide how to distribute it.
 
-### Airdrop
+### Reaching Steem users
 
-One option is to distribute tokens to users through an airdrop. For some inspiration on how to select
-eligible receivers of an airdrop have a look at the [Evmos Rektdrop](https://medium.com/evmos/the-evmos-rektdrop-abbe931ba823).
+SteemVM's users are Steem users. The name service links Steem usernames to SteemVM addresses, and contracts can resolve
+a username to its linked address on-chain through the `steembridge` precompile (`resolveName`, `namesOf`). That lets
+you, for example, distribute tokens to a list of Steem accounts. See
+[Steem integration](/develop/smart-contracts/steem-integration).
 
-### Token Registration
+### Token registration
 
-Evmos allows for ERC-20 tokens to be used cross-chain. Once some of your tokens have been minted, you can register a token
-pair through governance, which will allow users to send your tokens across chains. Head over to our Academy to learn how
-to [register your ERC-20 token](https://academy.evmos.org/articles/advanced/erc20-registration).
+SteemVM's `erc20` module lets an ERC-20 token also exist as a native Cosmos coin, so it can be held by Cosmos accounts
+and sent over IBC. Registration is permissionless on SteemVM (`permissionless_registration = true`): any account can
+register an ERC-20 contract with
+
+```bash
+steemvmd tx erc20 register-erc20 <contract-address> --from <key> --chain-id SteemVM-Manaslu-81630 \
+  --gas auto --gas-adjustment 1.5 --gas-prices 1000000000asteem
+```
+
+See the [erc20 module](/protocol/modules/erc20) for how token pairs work. Bridged SBD is the first registered pair: the
+`asbd` coin is also the ERC-20 at `0x0000000000000000000000000000000000000901`.
 
 ## Community
 
-Make yourself heard in the Evmos community and explain what value your dApp provides.
-An essential part of building a dApp is getting in touch with the community to showcase how they can take ownership or
-start contributing to your project. This will not only help your dApp's visibility but might result in a new community
-of users, that want to improve your dApp.
+Make yourself heard in the Steem community and explain what value your dApp provides. Getting in touch with the
+community to show how they can use, own or contribute to your project helps your dApp's visibility and may bring you
+a community of users who want to improve it. Posting about your dApp on Steem itself reaches exactly the people who
+hold STEEM.
 
-Head over to the [Evmos Discord](https://discord.gg/evmos) channel get in touch with the community and contributors and
-showcase your dApp on one of the next community calls. We also have a [Telegram group](https://t.me/EvmosBuilders) for
-our builders.
+For questions about the chain itself, bugs or proposals, use the
+[SteemVM GitHub repository](https://github.com/blazeapps007/SteemVirtualMachine-EVM).

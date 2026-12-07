@@ -4,339 +4,244 @@ sidebar_position: 4
 
 # Gas and Fees
 
-Users need to pay a fee to submit transactions on the Evmos network.
-As fees are handled differently on Ethereum and Cosmos,
-it is important to understand how the Evmos blockchain implements an Ethereum-type fee calculation,
-that is compatible with the Cosmos SDK.
-
-Therefore this overview explains the basics of gas calculation,
-how to provide fees for transactions
-and how the Ethereum-type fee calculation uses a fee market (EIP-1559)
-for prioritizing transactions.
+Users pay a fee to submit transactions on SteemVM.
+Fees are handled differently on Ethereum and on Cosmos chains,
+so this page explains how SteemVM charges for both kinds of transactions,
+what the fees cost in practice, and where the fees go.
 
 ## Prerequisite Readings
 
-- [Cosmos SDK Gas](https://docs.cosmos.network/main/learn/beginner/gas-fees.html)
+- [Cosmos SDK Gas](https://docs.cosmos.network/sdk/v0.53/learn/beginner/gas-fees)
 - [Ethereum Gas](https://ethereum.org/en/developers/docs/gas/)
+
+## SteemVM fees at a glance
+
+| | |
+| :-- | :-- |
+| Gas price floor | **1 gwei** = `1000000000asteem` per unit of gas (feemarket `min_gas_price`) |
+| EVM base fee | 1 gwei. Block gas is unlimited (`max_gas = -1`), so the base fee stays at the floor |
+| Simple STEEM transfer (21,000 gas) | 21,000 × 1 gwei = 0.000021 STEEM |
+| Where fees go | 50% to validators and delegators, 25% to the community pool, 25% burned |
+| Bridge fee | 0.25% of deposits and bridge-outs, paid 100% to validators and delegators |
+| Fee-exempt | validator bridge attestations and name confirmations (within per-block caps) |
 
 ## Basics
 
 ### Why do Transactions Need Fees?
 
-If anyone can submit transactions to a network at no cost,
-the network can be overrun by a handful of actors
-sending large numbers of fraudulent transactions
-to clog up the network and stop it from working.
+If anyone could submit transactions at no cost, a handful of actors could flood the network
+with transactions and stop it from working.
 
-The solution to this is a concept called “gas,"
-which is a resource consumed throughout transaction execution.
-In practice, a small amount of gas is spent on each step of code execution,
-thus effectively charging for use of a validator’s resources
-and preventing malicious actors from halting a network at will.
+The solution is "gas", a resource consumed throughout transaction execution.
+A small amount of gas is spent on each step of execution, which charges for the use of the validators' resources
+and stops anyone from halting the network at will.
 
 ### What is Gas?
 
-In general, gas is a unit that measures the computational intensity of a particular transaction
-— in other words, how much work would be required to evaluate and perform the job.
-Complex, multi-step transactions,
-such as a Cosmos transaction that delegates to a dozen validators,
-require more gas than simple, single-step transactions,
-such as a Cosmos transaction to send tokens to another address.
-
-When referring to a transaction,
-“gas” refers to the total quantity of gas required for the transaction.
-For example, a transaction may require 300,000 units of gas to be executed.
-
-Gas can be thought of as electricity (kWh) within a house or factory,
-or fuel for automobiles.
-The idea is that it costs something to get somewhere.
-
-More on Gas:
-
-- [Cosmos Gas Fees](https://docs.cosmos.network/main/learn/beginner/gas-fees)
-- [Cosmos Tx Lifecycle](https://docs.cosmos.network/main/learn/beginner/tx-lifecycle.html)
-- [Ethereum Gas](https://ethereum.org/en/developers/docs/gas/)
+Gas is a unit that measures how much computational work a transaction needs.
+Complex, multi-step transactions, such as a contract call that touches many storage slots,
+need more gas than simple ones, such as sending tokens to another address.
+When referring to a transaction, "gas" is the total quantity of gas it needs, for example 21,000 units for a
+plain STEEM transfer from MetaMask.
 
 ### How is Gas Calculated?
 
-In general, there’s no way to know exactly how much gas a transaction will cost
-without simply running it.
-Using the Cosmos SDK, this can be done by [simulating the Tx](https://docs.cosmos.network/main/run-node/txs#simulating-a-transaction).
-Otherwise, there are ways to estimate the amount of gas a transaction will require,
-based on the details of the transaction fields, and data.
-In the case of the EVM, for example, each bytecode operation
-has a [corresponding amount of gas](https://ethereum.org/en/developers/docs/evm/opcodes/).
-
-More on Gas Calculations:
-
-- [Estimate Gas](https://docs.ethers.org/v5/api/providers/provider/#Provider-estimateGas)
-- [Executing EVM Bytecode](https://ethereum.org/en/developers/docs/evm/opcodes/)
-- [Simulate a Cosmos SDK Tx](https://docs.cosmos.network/main/run-node/txs#simulating-a-transaction)
+In general, there's no way to know exactly how much gas a transaction will use without running it.
+On the Cosmos side this is done by [simulating the transaction](https://docs.cosmos.network/sdk/v0.53/user/run-node/txs#simulating-a-transaction)
+(`--gas auto` in the CLI). On the EVM side, each opcode has a
+[gas cost](https://ethereum.org/en/developers/docs/evm/opcodes/), and wallets estimate a transaction with
+`eth_estimateGas`.
 
 ### How does Gas Relate to Fees?
 
-While gas refers to the computational work required for execution,
-fees refer to the amount of the tokens you actually spend to execute the transaction.
-They are derived using the following formula:
+Gas measures the work. Fees are the tokens you actually spend for it:
 
 ```markdown
 Total Fees = Gas * Gas Price (the price per unit of gas)
 ```
 
-If “gas” was measured in kWh, the “gas price” would be the rate (in dollars per kWh)
-determined by your energy provider,
-and the “fees” would be your bill.
-Just as with electricity, gas price is liable to fluctuate over a given day,
-depending on network traffic.
-
-More on Gas vs. Fees:
-
-- [Cosmos Gas and Fees](https://docs.cosmos.network/main/learn/beginner/gas-fees)
-- [Ethereum Gas and Fees](https://ethereum.org/en/developers/docs/gas/)
+On SteemVM the gas price is in `asteem` (10^-18 STEEM), just as Ethereum's is in wei.
+1 gwei is `1000000000asteem`.
 
 ### How are Fees Handled on Cosmos?
 
-Gas fees on Cosmos are relatively straightforward. As a user, you specify two fields:
+In a Cosmos transaction, you specify:
 
-1. A `GasLimit` corresponding to an upper bound on execution gas, defined as `GasWanted`
-2. One of `Fees` or `GasPrice`, which will be used to specify or calculate the transaction fees
+1. A gas limit (`GasWanted`), the most gas the transaction may use
+2. Either the `Fees` themselves or a `GasPrice` from which the fees are calculated
 
-The node will entirely consume the fees provided, then begin to execute the transaction. If the `GasLimit` is found to
- be insufficient during execution, the transaction will fail and roll back any changes made, without refunding the fees provided.
-
-Validators for Cosmos SDK-based chains can specify their `min-gas-prices` that they will enforce when selecting
-transactions to include in blocks. Thus, transactions with insufficient fees will encounter delays or fail outright.
-
-At the beginning of each block, fees from the previous block are
-[allocated to validators and delegators](https://docs.cosmos.network/main/modules/distribution), after which they can
-be withdrawn and spent.
+The fee is charged in full before execution. If the gas limit turns out to be too low, the transaction fails and its
+changes are rolled back, but the fee is not refunded. Unused gas is not refunded either: you pay for the whole limit.
 
 ### How are Fees Handled on Ethereum?
 
-Fees on Ethereum include multiple implementations that were introduced over time.
-
-Originally, a user would specify a `GasPrice` and `GasLimit` within a transaction—much like a Cosmos SDK transaction. A
-block proposer would receive the entire gas fee from each transaction in the block, and they would select transactions
-to include accordingly.
-
-With proposal EIP-1559 and the London Hard fork, gas calculation changed. The `GasPrice` from above has now been split
-into two separate components: a `BaseFee` and `PriorityFee`. The `BaseFee` is calculated automatically based on the
-block size and is burned once the block is mined. The `PriorityFee` goes to the proposer and represents a tip, or an
-incentive for a proposer to include the transaction in a block.
+With [EIP-1559](https://github.com/ethereum/EIPs/blob/master/EIPS/eip-1559.md), the gas price is split into a
+`BaseFee`, set by the protocol from how full recent blocks were, and a `PriorityFee` (tip) chosen by the user.
+Users set `max_fee_per_gas` and `max_priority_fee_per_gas`, plus a gas limit, and unused gas is refunded.
 
 ```markdown
 Gas Price = Base Fee + Priority Fee
 ```
 
-Within a transaction, users can specify a `max_fee_per_gas` corresponding to the total `GasPrice` and a
-`max_priority_fee_per_gas` corresponding to a maximum `PriorityFee`, in addition to specifying the `gas_limit` as before.
- All surplus gas that was not required for execution is refunded to the user.
-
-More on Ethereum Fees:
-
-- [Gas Calculation Docs](https://ethereum.org/en/developers/docs/gas/)
-- [Proposal EIP-1559](https://github.com/ethereum/EIPs/blob/master/EIPS/eip-1559.md)
-
 ## Implementation
 
-### How are Gas and Fees Handled on Evmos?
+### How are Gas and Fees Handled on SteemVM?
 
-Fundamentally, Evmos is a Cosmos SDK chain that enables EVM compatibility as part of a Cosmos SDK module. As a result of
- this architecture, all EVM transactions are ultimately encoded as Cosmos SDK transactions and update a Cosmos
- SDK-managed state.
+SteemVM is a Cosmos SDK chain whose EVM is a module ([cosmos/evm](https://github.com/cosmos/evm)).
+Every Ethereum transaction travels inside a Cosmos transaction, so both kinds of transactions pay fees in the same
+token, `asteem`, into the same `fee_collector` module account. The differences are in how the fee is checked:
 
-Since all transactions are represented as Cosmos SDK transactions, transaction fees can be treated identically across
-execution layers. In practice, dealing with fees includes standard Cosmos SDK logic, some Ethereum logic, and custom
-Evmos logic. For the most part, fees are collected by the `fee_collector` module, then paid out to validators and
-delegators. A few key distinctions are as follows:
+1. **Fee market (EIP-1559)**
 
-1. Fee Market Module
+    The `feemarket` module computes a base fee for EVM transactions. On SteemVM its parameters are:
 
-    In order to support EIP-1559 gas and fee calculation on Evmos’ EVM layer, Evmos tracks the gas supplied for each
-    block and uses that to calculate a base fee for future EVM transactions, thus enabling EVM dynamic fees and
-    transaction prioritization as specified by EIP-1559.
+    | Parameter | Value |
+    | :-- | :-- |
+    | `base_fee` | `1000000000` (1 gwei) |
+    | `min_gas_price` | `1000000000` (1 gwei) |
+    | `base_fee_change_denominator` | `8` |
+    | `elasticity_multiplier` | `2` |
+    | `min_gas_multiplier` | `0.5` |
+    | `no_base_fee` | `false` |
 
-    For EVM transactions, each node bypasses their local `min-gas-prices` configuration, and instead applies EIP-1559 fee
-     logic—the gas price simply must be greater than both the global `min-gas-price` and the block's `BaseFee`, and the
-     surplus is considered a priority tip. This allows validators to compute Ethereum fees without applying Cosmos SDK
-     fee logic.
+    The consensus block gas limit is `-1` (unlimited), so blocks never count as "full" and the base fee stays at the
+    1 gwei floor. An EVM transaction's gas price (or `max_fee_per_gas`) must be at least the base fee; anything above
+    it is a priority tip. Wallets that ask the node for a price (`eth_gasPrice`) get a value slightly above 1 gwei.
 
-    Unlike on Ethereum, the `BaseFee` on Evmos is not burned, and instead is distributed to validators and delegators.
-    Furthermore, the `BaseFee` is lower-bounded by the global `min-gas-price` (currently, the global `min-gas-price`
-    parameter is set to zero, although it can be updated via Governance).
+    Unlike on Ethereum, the base fee is **not** burned by the EVM. The whole fee goes to `fee_collector`
+    and is then split as described in [Where fees go](#where-fees-go).
 
-2. EVM Gas Refunds
+2. **Global minimum for Cosmos transactions**
 
-    Evmos refunds a fraction (at least 50% by default) of the unused gas for EVM transactions to approximate the current
-    behavior on Ethereum. [Why not always 100%?](https://github.com/evmos/ethermint/issues/1085)
+    Cosmos transactions must also pay at least `min_gas_price` per unit of gas. This is a chain-wide rule, checked by
+    every node, on top of each node's own `minimum-gas-prices` setting in `app.toml`
+    (SteemVM's default is `1000000000asteem`). A Cosmos transaction with a lower fee is rejected:
+
+    ```shell
+    raw_log: 'fee not provided. Please use the --fees flag or the --gas-price flag along
+      with the --gas flag to estimate the fee. The minimum global fee for this tx is:
+      200000000000000asteem: insufficient fee'
+    ```
+
+    The gas floor must not rise above 1 gwei: SteemVM's oracle clients pay exactly 1 gwei for their price-feed
+    transactions.
+
+3. **EVM gas refunds**
+
+    Unused EVM gas is refunded, with one rule from cosmos/evm: you are charged for at least
+    `min_gas_multiplier` (50%) of your gas limit. Setting a gas limit far above what the transaction needs
+    therefore costs up to half of that limit. Use `eth_estimateGas` (wallets do this for you).
+    Gas refunds earned by clearing storage are capped at 1/5 of the gas used, as on Ethereum (EIP-3529).
+
+4. **Per-transaction gas cap**
+
+    From release v0.0.9 (Osaka hardfork), a single EVM transaction can use at most 16,777,216 gas (EIP-7825).
+
+### Where fees go
+
+At the start of every block, before rewards are distributed, the `steembridge` module splits the transaction fees
+collected in the previous block (`SplitFees`,
+[`x/oracle/bridge/keeper/feesplit.go`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/x/oracle/bridge/keeper/feesplit.go)):
+
+* **25%** goes to the **community pool**
+* **25%** goes to the `steemblackhole` module account and is **burned** at the end of the block
+  ([`blackhole.go`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/x/oracle/bridge/keeper/blackhole.go))
+* the remaining **~50%** stays in `fee_collector` and is distributed to validators and delegators
+  (distribution's `community_tax` is 0, so this half is not taxed again)
+
+The same step then moves the accrued **bridge fees** from the `bridge_reward` account into `fee_collector`.
+They are not split: 100% goes to validators and delegators.
+
+There is no inflation on SteemVM, so these fees are the only staking rewards.
+
+### The bridge fee
+
+Deposits (bridge in) and bridge-outs pay a 0.25% fee (`bridge_fee_bps = 25`), in the bridged asset.
+Amounts on Steem have 3 decimals, and the amount you receive is rounded down to a whole milli-unit
+(0.001 STEEM or SBD): for example, a 100.000 STEEM deposit arrives as 99.750 STEEM,
+and a 1.000 SBD deposit as 0.998 SBD.
+The bridge fee is in addition to the transaction fee of the bridge-out transaction itself.
+
+### Fee-exempt transactions
+
+SteemVM's ante handler
+([`app/ante_steembridge.go`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/app/ante_steembridge.go))
+waives the fee for these Cosmos messages, when every message of the transaction qualifies:
+
+| Message | Who | Cap |
+| :-- | :-- | :-- |
+| `MsgAttestDeposit`, `MsgAttestWithdrawalPayout`, `MsgSubmitNameRegistration` | a currently bonded validator, and the keeper would accept the attestation | 100 per validator per block (shared) |
+| `MsgConfirmName` | the destination address of an actual registration awaiting confirmation | 10 per address per block |
+
+A transaction that doesn't qualify (a message the keeper would reject, the cap is used up, the signer is not bonded)
+pays the normal fee, so supply `--gas-prices` anyway. Bridge-outs and price-feed votes are never fee-exempt.
+Calling `confirmName` through the EVM precompile pays normal gas.
 
 ### Detailed Timeline
 
-1. Nodes execute the previous block and run the `EndBlock` hook
-    * As part of this hook, the FeeMarket (EIP-1559) module tracks the total `TransientGasWanted` from the transactions
-    on this block. This will be used for the next block’s `BaseFee`.
-2. Nodes receive transactions for a subsequent block and gossip these transactions to peers
-    * These can be sorted and prioritized by the included fee price (using EIP-1559 fee priority mechanics for EVM
-    transactions - [code snippet](https://github.com/evmos/ethermint/blob/57ed355c985d9f3116aba6aabfa2ee0f3f38e966/app/ante/eth.go#L137)),
-     to be included in the next block
-3. Nodes run `BeginBlock` for the subsequent block
-    * The FeeMarket module calculates the `BaseFee` ([code snippet](https://github.com/evmos/ethermint/blob/89fdd1984826ea524cb9b8feb089a99b6cfe8ace/x/feemarket/keeper/abci.go#L14))
-     to be applied for this block using the total `GasWanted` from the previous block.
-    * The Distribution module [distributes](https://docs.cosmos.network/main/modules/distribution#begin-block) the
-    previous block’s fee rewards to validators and delegators
-4. For each valid transaction that will be included in this block, nodes perform the following:
-    * They run an `AnteHandler` corresponding to the transaction type. This process:
-        1. Performs basic transaction validation
-        2. Verifies the fees provided are greater than the global and local minimum validator values *and* greater than
-        the `BaseFee` calculated
-        3. (For Ethereum transactions) Preemptively consumes gas for the EVM transaction
-        4. Deducts the transaction fees from the user and transfers them to the `fee_collector` module
-        5. Increments the `TransientGasWanted` in the current block, to be used to calculate the next block’s `BaseFee`
-    * Then, for standard Cosmos Transactions, nodes:
-        1. Execute the transaction and update the state
-        2. Consume gas for the transaction
-    * For Ethereum Transactions, nodes:
-        1. Execute the transaction and update the state
-        2. Calculate the gas used and compare it to the gas supplied, then refund a designated portion of the surplus
-5. Nodes run `EndBlock` for this block and store the block’s `GasWanted`
+1. Nodes run `BeginBlock` for a new block:
+    * The `steembridge` module splits the fees collected in the previous block and moves the bridge fees
+      (see above).
+    * The distribution module distributes what is left in `fee_collector` to validators and delegators.
+    * The fee market module computes the base fee for this block.
+2. For each transaction in the block, nodes run the ante handler for its type:
+    * Ethereum transactions go to cosmos/evm's Ethereum ante handler, which checks the signature and the fee against
+      the base fee, deducts the fee for the full gas limit and checks the nonce.
+    * Cosmos transactions go to SteemVM's own Cosmos ante chain, which checks the global minimum gas price and
+      deducts the fee, unless the transaction is fee-exempt.
+3. Nodes execute the transaction. For Ethereum transactions, the leftover gas is refunded as described above.
+4. Nodes run `EndBlock`: among other things, the fee market records the block's gas, and `steemblackhole`'s balance
+   is burned.
 
 ## Detailed Mechanics
 
 ### Cosmos `Gas`
 
-In the Cosmos SDK, gas is tracked in the main `GasMeter` and the `BlockGasMeter`:
-
-- `GasMeter`: keeps track of the gas consumed during executions that lead to state transitions. It is reset on every
-transaction execution.
-- `BlockGasMeter`: keeps track of the gas consumed in a block and enforces that the gas does not go over a predefined
- limit. This limit is defined in the Tendermint consensus parameters and can be changed via governance parameter change proposals.
-
-Since gas is priced per-byte, the same interaction is more gas-intensive with larger parameter values than smaller
-(unlike Ethereum's `uint256` values, Cosmos SDK numericals are represented using [Big.Int](https://pkg.go.dev/math/big#Int)
- types, which are dynamically sized).
-
-More information regarding gas as part of the Cosmos SDK can be found [here](https://docs.cosmos.network/main/learn/beginner/gas-fees.html).
+In the Cosmos SDK, gas is tracked in the transaction's `GasMeter` (reset for every transaction) and the block's
+`BlockGasMeter`, which enforces the consensus block gas limit (unlimited on SteemVM).
+Cosmos gas is charged per store read and write and per byte, so the same interaction costs more with larger values.
 
 ### Matching EVM Gas consumption
 
-Evmos is an EVM-compatible chain that supports Ethereum Web3 tooling. For this reason, gas consumption must be equatable
- with other EVMs, most importantly Ethereum.
-
-The main difference between EVM and Cosmos state transitions, is that the EVM uses a [gas table](https://github.com/ethereum/go-ethereum/blob/master/params/protocol_params.go)
- for each OPCODE, whereas Cosmos uses a `GasConfig` that charges gas for each CRUD operation by setting a flat and
- per-byte cost for accessing the database.
-
-+++ https://github.com/cosmos/cosmos-sdk/blob/3fd376bd5659f076a4dc79b644573299fd1ec1bf/store/types/gas.go#L187-L196
-
-In order to match the gas consumed by the EVM, the gas consumption logic from the SDK is ignored, and instead the gas consumed
- is calculated by subtracting the state transition leftover gas plus refund from the gas limit defined on the message.
-
-To ignore the SDK gas consumption, we reset the transaction `GasMeter` count to 0 and manually set it to the `gasUsed`
- value computed by the EVM module at the end of the execution.
-
-+++ https://github.com/evmos/ethermint/blob/098da6d0cc0e0c4cefbddf632df1057383973e4a/x/evm/keeper/state_transition.go#L188
-
-### `AnteHandler`
-
-The Cosmos SDK [`AnteHandler`](https://docs.cosmos.network/main/learn/beginner/gas-fees.html#antehandler)
-performs basic checks prior to transaction execution. These checks are usually signature
-verification, transaction field validation, transaction fees, etc.
-
-Regarding gas consumption and fees, the `AnteHandler` checks that the user has enough balance to
-cover for the tx cost (amount plus fees) as well as checking that the gas limit defined in the
-message is greater or equal than the computed intrinsic gas for the message.
-
-### Gas Refunds
-
-In the EVM, gas can be specified prior to execution. The totality of the gas specified is consumed at the beginning of
-the execution (during the `AnteHandler` step) and the remaining gas is refunded back to the user if any gas is left over
- after the execution. Additionally the EVM can also define gas to be refunded back to the user but those will be capped
-  to a fraction of the used gas depending on the fork/version being used.
+To stay compatible with Ethereum tooling, EVM gas consumption must match Ethereum's.
+The EVM uses a [gas table](https://github.com/ethereum/go-ethereum/blob/master/params/protocol_params.go) per opcode,
+whereas the Cosmos SDK charges per store access. For Ethereum transactions, cosmos/evm ignores the SDK's gas
+accounting and sets the gas used to the value computed by the EVM (adjusted for refunds and the minimum
+gas multiplier above).
 
 ### Zero-Fee Transactions
 
-In Cosmos, a minimum gas price is not enforced by the `AnteHandler` as the `min-gas-prices` is
-checked against the local node/validator. In other words, the minimum fees accepted are determined
-by the validators of the network, and each validator can specify a different minimum value for their fees.
-This potentially allows end users to submit 0 fee transactions if there is at least one single
-validator that is willing to include transactions with `0` gas price in their blocks proposed.
-
-For this same reason, in Evmos it is possible to send transactions with `0` fees for transaction
-types other than the ones defined by the `evm` module. EVM module transactions cannot have `0` fees
-as gas is required inherently by the EVM. This check is done by the EVM transactions stateless validation
-(i.e `ValidateBasic`) function as well as on the custom `AnteHandler` defined by Evmos.
+On SteemVM, ordinary transactions cannot have zero fees: Cosmos transactions must pay at least the 1 gwei global
+minimum, and EVM transactions at least the base fee. The only zero-fee transactions are the
+[fee-exempt](#fee-exempt-transactions) validator attestations and name confirmations.
 
 ### Gas Estimation
 
-Ethereum provides a JSON-RPC endpoint `eth_estimateGas` to help users set up a correct gas limit in their transactions.
+For EVM transactions, use the JSON-RPC method `eth_estimateGas`. The node runs the transaction against the current
+state, using a binary search to find the smallest gas limit with which it succeeds, without saving any change.
+For Cosmos transactions, simulate them (`--gas auto` in the CLI).
 
-For that reason, a specific query API `EstimateGas` is implemented in Evmos. It will apply the transaction against the
-current block/state and perform a binary search in order to find the optimal gas value to return to the user (the same
-transaction will be applied over and over until we find the minimum gas needed before it fails). The reason we need to
- use a binary search is that the gas required for the
-transaction might be higher than the value returned by the EVM after applying the transaction, so we need to try until
-we find the optimal value.
+## Dealing with gas and fees with the SteemVM CLI
 
-A cache context will be used during the whole execution to avoid changes be persisted in the state.
+When broadcasting a transaction with `steemvmd`, there are three fee-related flags:
 
-+++ https://github.com/evmos/ethermint/blob/098da6d0cc0e0c4cefbddf632df1057383973e4a/x/evm/keeper/grpc_query.go#L100
+- `--fees`: the fee to pay, e.g. `--fees 200000000000000asteem`.
+- `--gas`: the gas limit; the default is `200000`, and `auto` simulates the transaction to estimate it.
+- `--gas-prices`: the price per unit of gas, e.g. `--gas-prices 1000000000asteem`; the fee is gas limit × gas price.
 
-For Cosmos Tx's, developers can use Cosmos SDK's [transaction simulation](https://docs.cosmos.network/main/run-node/txs#simulating-a-transaction)
- to create an accurate estimate.
+Useful combinations:
 
-### Cross-Chain Gas and Fees
+- `--gas auto --gas-adjustment 1.5 --gas-prices 1000000000asteem`: estimate the gas, add 50% headroom,
+  and pay 1 gwei per unit. This is what SteemVM's own guides and scripts use.
+- `--gas <int> --gas-prices 1000000000asteem`: a fixed gas limit at 1 gwei.
+- `--fees <amount>asteem`: a fixed fee with the default gas limit (200000).
 
-Let’s say a user transfers tokens from Chain A to Evmos via IBC-transfer and wants to execute an Evmos transaction—however,
- they don’t have any Evmos tokens to cover fees. The Cosmos SDK introduced `Tips` as a solution to this issue; a user can
-  cover fees using a different token—in this case, tokens from Chain A.
+The `--gas-adjustment` multiplier only applies to `--gas auto` (its default is `1`). If an estimate falls short,
+retry with a higher adjustment. You cannot combine `--gas-prices` and `--fees`.
 
-To cover transaction fees using a tip, this user can sign a transaction with a tip and no fees, then send the transaction
- to a fee relayer. The fee relayer will then cover the fee in the native currency (Evmos in this case), and receive the
-  tip in payment, behaving as an intermediary exchange.
-
-## Dealing with gas and fees with the Evmos CLI
-
-When broadcasting a transaction using the Evmos CLI client, users should keep into consideration the options available.
-There are three flags to consider when sending a transaction to the network:
-
-- `--fees`: fees to pay along with transaction; eg: 10aevmos. Defaults to the required fees.
-- `--gas`: the gas limit to set per-transaction; the default value is 200000.
-- `--gas-prices`: gas prices to determine the transaction fee (e.g. 10aevmos).
-
-However, not all of them need to be defined on each transaction.
-The correct combinations are:
-
-- `--fees=auto`: estimates fees and gas automatically (same behavior as `--gas=auto`).
-  Throws an error if using any other fees-related flag (e.i, `--gas-prices` , `--fees`)
-- `--gas=auto`: same behavior as `--fees=auto`.
-  Throws an error if using any other fees-related flag (e.i, `--gas-prices` , `--fees`)
-- `--gas={int}`: uses the specified gas amount and the required fees for the transaction
-- `--fees={int}{denom}`: uses the specified fees for the tx. Uses gas default value (200000) for the tx.
-- `--fees={int}{denom} --gas={int}`: uses specified gas and fees. Calculates gas-prices with the provided params
-- `--gas-prices={int}{denom}`: uses the provided gas price and the default gas amount (200000)
-- `--gas-prices={int}{denom} --gas={int}`: uses the gas specified on for the tx and calculates
-  the fee with the corresponding parameters.
-
-The reader should note that the former two options provide a frendlier user experience for new users,
-and the latter are for more advanced users, who desire more control over these parameters.
-
-The team introduced the `auto` flag option that calculates automatically the gas and fees required to execute a transaction.
-In this way, new users or developers can perform transactions without the hustle of defining specific gas and
-fees values.
-
-Using the `auto` flag sometimes may fail on estimating the right gas and fees based on network traffic.
-To overcome this, you can use a higher value for the `--gas-adjustment` flag.
-By default, this is set to `1.2`.
-When the estimated values are insufficient,
-retry with a higher gas adjustment, for example, `--gas-adjustment 1.3`.
-
-It is not possible to use the `--gas-prices` and `--fees` flags combined.
-If so, the user will get an error stating that cannot provide both fees and gas prices.
-
-Keep in mind that the above combinations may fail if the provided fees or gas amount is insufficient.
-If that is the case, the CLI will return an error message with the specific reason. For example:
+If the gas or fee is too low, the CLI returns the reason, for example:
 
 ```shell
-raw_log: 'out of gas in location: submit proposal; gasWanted: 200000, gasUsed: 263940.
+raw_log: 'out of gas in location: ...; gasWanted: 200000, gasUsed: 263940.
   Please retry with a gas (--gas flag) amount higher than gasUsed: out of gas'
 ```

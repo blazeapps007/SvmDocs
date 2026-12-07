@@ -4,50 +4,72 @@ sidebar_position: 10
 
 # Pending State
 
-When a transaction is submitted to the Ethereum network, it first goes into the pending status, waiting to be executed
-by the nodes. A transaction can be in the pending state for a longer duration if the gas price is set very low in the
-transaction and the nodes are busy processing other higher gas price transactions.
+When a transaction is submitted to an Ethereum network, it first goes into the pending state, waiting to be included in
+a block. On Ethereum, a transaction can stay pending for a long time if its gas price is low and block producers are
+busy with better-paying transactions.
 
-During the pending state, the transaction initiator is allowed to change the transaction fields at any time. They can do
-so by sending another transaction with the same nonce.
+While a transaction is pending, its sender can replace it by sending another transaction with the same nonce
+(and a higher fee).
 
 ## Prerequisite Readings
 
-- [Cosmos SDK Mempool](https://docs.cosmos.network/main/building-apps/app-mempool)
+- [Cosmos SDK Mempool](https://docs.cosmos.network/sdk/v0.53/build/building-apps/app-mempool)
 
-## Evmos vs Ethereum
+## SteemVM vs Ethereum
 
-In Ethereum, pending blocks are generated as they are queued for production by miners. These pending
-blocks include pending transactions that are picked out by miners, based on the highest reward paid
-in gas. This mechanism exists as block finality is not possible on the Ethereum network. Blocks are
-committed with probabilistic finality, which means that transactions and blocks become less likely
-to become reverted as more time (and blocks) passes.
+Ethereum blocks have probabilistic finality: a block becomes less likely to be reverted as more blocks are added on
+top of it, and nodes keep a notion of a "pending block" that they are building.
 
-Evmos is designed quite differently on this front as there is no concept of a "pending state".
-Evmos uses [Tendermint Core](https://docs.tendermint.com/) BFT consensus which provides instant
-finality for transaction. For this reason, Ethermint does not require a pending state mechanism, as
-all (if not most) of the transactions will be committed to the next block (avg. block time on Cosmos chains is ~8s).
-However, this causes a
-few hiccups in terms of the Ethereum Web3-compatible queries that can be made to pending state.
+SteemVM uses [CometBFT](https://docs.cometbft.com/) consensus, which gives **instant finality**: once a block is
+committed (about every 6 seconds), it is final. There are no reorganisations to wait out, and most transactions are
+included in the very next block. Wallets and contracts can treat one confirmation as final.
 
-Another significant difference with Ethereum, is that blocks are produced by validators or block producers, who include
-transactions from their local mempool into blocks in a
-first-in-first-out (FIFO) fashion. Transactions on Evmos cannot be ordered or cherry picked out from the Tendermint node
-[mempool](https://docs.tendermint.com/v0.34/tendermint-core/mempool.html).
+Pending transactions live in each node's mempool. SteemVM uses cosmos/evm's EVM-aware application mempool
+(CometBFT's `mempool.type = "app"`), which behaves like go-ethereum's transaction pool for Ethereum transactions:
+
+* transactions are ordered by nonce per sender, and by fee across senders;
+* a transaction with a nonce gap waits in a queue until the missing nonce arrives;
+* a pending transaction can be replaced by one with the same nonce and a fee at least 10% higher
+  (`price-bump = 10`);
+* a transaction that stays in the pool too long is dropped (`lifetime = "3h0m0s"`).
+
+These limits are set per node in the `[evm.mempool]` section of `app.toml`:
+
+```toml
+[evm.mempool]
+  account-queue = 64
+  account-slots = 16
+  global-queue = 1024
+  global-slots = 5120
+  lifetime = "3h0m0s"
+  price-bump = 10
+  price-limit = 1
+```
+
+Because SteemVM's blocks have unlimited gas and the base fee stays at 1 gwei, transactions rarely wait.
 
 ## Pending State Queries
 
-Evmos will make queries which will account for any unconfirmed transactions present in a node's
-transaction mempool. A pending state query made will be subjective and the query will be made on the
-target node's mempool. Thus, the pending state will not be the same for the same query to two
-different nodes.
+Queries for the `pending` block tag account for the unconfirmed transactions in the queried node's mempool.
+Pending state is therefore subjective: the same query sent to two different nodes can give different results.
+
+You can see the size of a node's pool with `txpool_status` (the `txpool` namespace is enabled on SteemVM's Docker
+nodes and on the public endpoint):
+
+```bash
+curl -s -X POST -H "Content-Type: application/json" \
+  --data '{"jsonrpc":"2.0","method":"txpool_status","params":[],"id":1}' \
+  https://evm.steemvmscan.com
+```
 
 ### JSON-RPC Calls on Pending Transactions
 
-- [`eth_getBalance`](./../../develop/api/ethereum-json-rpc/methods#eth_getbalance)
-- [`eth_getTransactionCount`](./../../develop/api/ethereum-json-rpc/methods#eth_gettransactioncount)
-- [`eth_getBlockTransactionCountByNumber`](./../../develop/api/ethereum-json-rpc/methods#eth_getblocktransactioncountbynumber)
-- [`eth_getBlockByNumber`](./../../develop/api/ethereum-json-rpc/methods#eth_getblockbynumber)
-- [`eth_getTransactionByHash`](./../../develop/api/ethereum-json-rpc/methods#eth_gettransactionbyhash)
-- [`eth_getTransactionByBlockNumberAndIndex`](./../../develop/api/ethereum-json-rpc/methods#eth_gettransactionbyblockhashandindex)
-- [`eth_sendTransaction`](./../../develop/api/ethereum-json-rpc/methods#eth_sendtransaction)
+These [JSON-RPC methods](/develop/api/ethereum-json-rpc/methods) accept the `pending` block tag or return
+pending transactions:
+
+- `eth_getBalance`
+- `eth_getTransactionCount` (use `pending` to get the next nonce to use)
+- `eth_getBlockTransactionCountByNumber`
+- `eth_getBlockByNumber`
+- `eth_getTransactionByHash`
+- `eth_getTransactionByBlockNumberAndIndex`

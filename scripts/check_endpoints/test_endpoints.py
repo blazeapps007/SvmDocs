@@ -14,15 +14,15 @@ from endpoints import Endpoint, get_endpoint_from_line, get_endpoints
 
 def test_get_endpoint_from_line_pass():
     assert get_endpoint_from_line(
-        "| `https://evmos.lava.build`                    | `Ethereum` `JSON-RPC`  | [Lava Network](https://lavanet.xyz)             | Pruned     |"
+        "| `https://evm.steemvmscan.com`                 | `Ethereum` `JSON-RPC`  | [SteemVM](https://github.com/blazeapps007/SteemVirtualMachine-EVM) | Pruned     |"
     ) == Endpoint(
-        address="https://evmos.lava.build",
+        address="https://evm.steemvmscan.com",
         category="Ethereum JSON-RPC",
-        provider="Lava Network"
+        provider="SteemVM"
     )
 
 
 def test_get_endpoints_pass():
     mainnet, testnet = get_endpoints(os.path.join(os.path.dirname(__file__), "testdata/networks.mdx"))
     assert len(mainnet) > 0, "failed to get mainnet endpoints"
-    assert len(testnet) > 0, "failed to get testnet endpoints"
+    assert len(testnet) == 0, "SteemVM has no public testnet endpoints"

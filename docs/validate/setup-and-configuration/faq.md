@@ -4,7 +4,7 @@ sidebar_position: 6
 
 # Validator FAQ
 
-Check the FAQ for running a validator on Evmos.
+Check the FAQ for running a validator on SteemVM.
 
 ## General Concepts
 
@@ -12,12 +12,14 @@ Check the FAQ for running a validator on Evmos.
 
 <summary><b>What is a validator?</b></summary>
 
-Evmos is powered by [Tendermint](https://docs.tendermint.com/v0.34/introduction/what-is-tendermint.html) Core,
-which relies on a set of validators to secure the network. Validators run a full node and participate in consensus
-by broadcasting votes which contain cryptographic signatures signed by their private key. Validators commit new
-blocks in the blockchain and receive revenue in exchange for their work. They also participate in on-protocol
-treasury governance by voting on governance proposals. A validator's voting influence is weighted according to
-their total stake.
+SteemVM is powered by [CometBFT](https://docs.cometbft.com/) consensus, which relies on a set of validators to secure
+the network. Validators run a full node and participate in consensus by broadcasting votes which contain
+cryptographic signatures signed by their consensus key. Validators commit new blocks in the blockchain and receive
+revenue in exchange for their work. They also participate in on-chain governance by voting on proposals. A
+validator's voting influence is weighted according to its total stake.
+
+On SteemVM, validators also run the bridge to Steem: through their oracle clients they attest what happens on Steem,
+feed prices to the chain, and co-sign the `svm.bank` gateway account.
 
 </details>
 
@@ -25,18 +27,15 @@ their total stake.
 
 <summary><b>What is "staking"?</b></summary>
 
-Evmos is a public Proof-of-Stake (PoS) blockchain, meaning that validator's weight is determined by the amount of
-staking tokens (EVMOS) bonded as collateral. These staking tokens can be staked directly by the validator or delegated
-to them by EVMOS holders.
+SteemVM is a public Proof-of-Stake (PoS) blockchain, meaning that a validator's weight is determined by the amount of
+STEEM bonded as collateral. This STEEM can be staked directly by the validator or delegated to it by other STEEM
+holders.
 
-Any user in the system can declare its intention to become a validator by sending a `create-validator` transaction.
-From there, they become validators.
-
-The weight (i.e. total stake or voting power) of a validator determines wether or not it is an active validator,
-and also how frequently this node will have to propose a block and how much revenue it will obtain. Initially, only
-the top 150 validators with the most weight will be active validators. If validators double-sign, or are frequently
-offline, they risk their staked tokens (including EVMOS delegated by users) being "slashed" by the protocol to
-penalize negligence and misbehavior.
+The weight (i.e. total stake or voting power) of a validator determines whether or not it is an active validator,
+how often it proposes a block, and how much revenue it obtains. Up to 100 validators (`max_validators`) with the most
+stake are active. If validators double-sign, are frequently offline, or neglect their oracle duties, they risk their
+staked STEEM (including STEEM delegated by users) being "slashed" by the protocol to penalize negligence and
+misbehavior.
 
 </details>
 
@@ -46,8 +45,9 @@ penalize negligence and misbehavior.
 
 A full node is a program that fully validates transactions and blocks of a blockchain. It is distinct from a light
 client node that only processes block headers and a small subset of transactions. Running a full node requires more
-resources than a light client but is necessary in order to be a validator. In practice, running a full-node only
-implies running a non-compromised and up-to-date version of the software with low network latency and without downtime.
+resources than a light client but is necessary in order to be a validator. In practice, running a full node only
+implies running a non-compromised and up-to-date version of the software with low network latency and without
+downtime.
 
 Of course, it is possible and encouraged for any user to run full nodes even if they do not plan to be validators.
 
@@ -57,17 +57,16 @@ Of course, it is possible and encouraged for any user to run full nodes even if 
 
 <summary><b>What is a delegator?</b></summary>
 
-Delegators are EVMOS holders who cannot, or do not want to run validator operations themselves. Users can delegate
-EVMOS to a validator and obtain a part of its revenue in exchange (for more detail on how revenue is distributed, see
-`What is the incentive to stake?` and `What is a validator's commission?` sections below).
+Delegators are STEEM holders who cannot, or do not want to, run validator operations themselves. Users can delegate
+STEEM to a validator and obtain a part of its revenue in exchange (for more detail on how revenue is distributed, see
+the [Incentives](#incentives) section below).
 
 Because they share revenue with their validators, delegators also share responsibility. Should a validator misbehave,
 each of its delegators will be partially slashed in proportion to their stake. This is why delegators should perform
-due-diligence on validators before delegating, as well as diversifying by spreading their stake over multiple validators.
+due diligence on validators before delegating, as well as diversifying by spreading their stake over multiple
+validators.
 
-Delegators play a critical role in the system, as they are responsible for choosing validators. Be aware that being a
-delegator is not a passive role. Delegators are obligated to remain vigilant and actively monitor the actions of their
-validators, switching should they fail to act responsibly.
+On SteemVM delegators can see exactly who they delegate to: every validator's moniker is a verified Steem account.
 
 </details>
 
@@ -77,56 +76,86 @@ validators, switching should they fail to act responsibly.
 
 <summary><b>How to become a validator?</b></summary>
 
-Any participant in the network can signal their intent to become a validator by creating a validator and registering
-its validator profile. To do so, the candidate broadcasts a `create-validator` transaction, in which they must
-submit the following information:
+Any participant who owns a Steem account can become a validator. The candidate links its Steem account to its chain
+address through SteemVM's name service, bridges in STEEM for the self-stake, and broadcasts a `create-validator`
+transaction with the following information:
 
-- **Validator's PubKey**: Validator operators can have different accounts for validating and holding liquid funds.
-The PubKey submitted must be associated with the private key with which the validator intends to sign *prevotes*
-and *precommits*.
-- **Validator's Address**: `evmosvaloper1-` address. This is the address used to identify your validator publicly.
-The private key associated with this address is used to bond, unbond, and claim rewards.
-- **Validator's name** (also known as the **moniker**)
-- **Validator's website** *(optional)*
-- **Validator's description** *(optional)*
-- **Initial commission rate**: The commission rate on block provisions, block rewards and fees charged to delegators.
-- **Maximum commission**: The maximum commission rate which this validator will be allowed to charge.
-- **Commission change rate**: The maximum daily increase of the validator commission.
-- **Minimum self-bond amount**: Minimum amount of EVMOS the validator needs to have bonded at all times. If the
-validator's self-bonded stake falls below this limit, its entire staking pool will be unbonded.
-- **Initial self-bond amount**: Initial amount of EVMOS the validator wants to self-bond.
+- **Validator's PubKey**: the consensus public key (ed25519) of the node, from `steemvmd comet show-validator`.
+- **Validator's Address**: the `steemvaloper1…` address of the operator key. The key behind it is used to bond,
+  unbond and claim rewards, and is the address the Steem name must be linked to.
+- **Validator's name** (the **moniker**): must be the operator's Steem username, ACTIVE-linked to the operator
+  address.
+- **Validator's details**: must carry the Steem account's public keys as `owner=STM…;active=STM…;posting=STM…`.
+- **Validator's website, identity, security contact** *(optional)*
+- **Initial commission rate**: the commission rate charged to delegators.
+- **Maximum commission**: the maximum commission rate which this validator will ever be allowed to charge.
+- **Commission change rate**: the maximum daily increase of the validator commission.
+- **Minimum self-bond amount**: minimum amount of `asteem` the validator must have self-bonded at all times. If the
+  self-bond falls below it, the validator is jailed.
+- **Initial self-bond amount**: initial amount of STEEM the validator self-bonds.
 
-```bash
-evmosd tx staking create-validator
---pubkey evmosvalconspub1zcjduepqs5s0vddx5m65h5ntjzwd0x8g3245rgrytpds4ds7vdtlwx06mcesmnkzly
---amount "2aevmos"
---from tmp
---commission-rate="0.20"
---commission-max-rate="1.00"
---commission-max-change-rate="0.01"
---min-self-delegation "1"
---moniker "validator"
---chain-id "evmos_9000-4"
---gas auto
---node tcp://127.0.0.1:26647
-```
+The easiest way is the one-command installer or `new-validator.sh`, which do all of it. See
+[Join Mainnet](./../mainnet).
 
-:::danger
-🚨 **DANGER**: <u>Never</u> create your mainnet validator keys using a [`test`](./../../protocol/concepts/keyring#testing)
-keying backend. Doing so might result in a loss of funds by making your funds remotely accessible via the
-`eth_sendTransaction` JSON-RPC endpoint.
+Once a validator is created, STEEM holders can delegate to it, adding stake to its pool. The total stake of a
+validator is the sum of the STEEM self-bonded by the operator and the STEEM bonded by external delegators.
 
-Ref: [Security Advisory: Insecurely configured geth can make funds remotely accessible](https://blog.ethereum.org/2015/08/29/security-alert-insecurely-configured-geth-can-make-funds-remotely-accessible/)
-:::
+**Only the top 100 validators by stake are active (bonded) validators.** If a validator's total stake dips below the
+top 100, it no longer participates in consensus or earns rewards, enters **unbonding**, and eventually becomes
+**unbonded**.
 
-Once a validator is created and registered, EVMOS holders can delegate EVMOS to it, effectively adding stake to
-its pool. The total stake of a validator is the sum of the EVMOS self-bonded by the validator's operator and the
-EVMOS bonded by external delegators.
+</details>
 
-**Only the top 150 validators with the most stake are considered the active validators**, becoming
-**bonded validators**. If ever a validator's total stake dips below the top 150, the validator loses
-its validator privileges (meaning that it won't generate rewards) and no longer serves as part of
-the active set (i.e doesn't participate in consensus), entering **unbonding mode** and eventually becomes **unbonded**.
+<details>
+
+<summary><b>Why do I need a Steem account?</b></summary>
+
+SteemVM does not allow anonymous validators. The staking module is wrapped (`app/stakinggate`) so that
+`MsgCreateValidator` and `MsgEditValidator` are rejected unless:
+
+- the moniker is a Steem username with an **ACTIVE** name link owned by the operator's address, and
+- `details` carries that account's `owner`, `active` and `posting` public keys.
+
+The rule holds on every route: a direct transaction, authz, interchain accounts, governance proposals, and the EVM
+staking precompile at `0x…0800`.
+
+To link your account, send at least 0.001 STEEM from it to `svm.bank` on Steem with the memo
+`svm-register <your steem1… address>`. Once the validators have attested the transfer, confirm it from that address
+with `steemvmd tx steembridge confirm-name <registration-id>` (fee-exempt). Check it with
+`steemvmd query steembridge resolve-name <username>`.
+
+</details>
+
+<details>
+
+<summary><b>Which Steem keys do I need?</b></summary>
+
+Only the **active** private key of your Steem account. It pays the 0.001 STEEM name registration and runs your
+oracle's `svm.bank` signer. Your account's **public** owner, active and posting keys go into your validator's
+`details`.
+
+Never give the owner key, the posting key or the master password to any SteemVM tool. The oracle client refuses to
+start if one of them is configured.
+
+</details>
+
+<details>
+
+<summary><b>Is there a minimum amount of STEEM that must be staked to be an active (bonded) validator?</b></summary>
+
+There is no fixed minimum beyond `min-self-delegation` (the scripts use `1` `asteem`). To be in the active set, a
+validator needs more total stake than the 100th validator; with fewer than 100 validators, any bonded stake is enough.
+
+The setup scripts stake 400 STEEM by default, from a 414 STEEM bridge transfer, and leave the rest liquid for fees.
+
+</details>
+
+<details>
+
+<summary><b>Is there a testnet or a faucet?</b></summary>
+
+No. SteemVM has no public testnet and no faucet, and there is no inflation: every STEEM on the chain is bridged in
+from Steem by sending it to `svm.bank` with your address as the memo. To experiment, run a local single-node chain.
 
 </details>
 
@@ -136,23 +165,18 @@ the active set (i.e doesn't participate in consensus), entering **unbonding mode
 
 <summary><b>What are the different types of keys?</b></summary>
 
-In short, there are two types of keys:
+A SteemVM validator has four keys:
 
-- **Tendermint Key**: This is a unique key used to sign block hashes. It is associated with a public key
-`evmosvalconspub`.
-    - Generated when the node is created with `evmosd init`.
-    - Get this value with `evmosd tendermint show-validator`
-e.g. `evmosvalconspub1zcjduc3qcyj09qc03elte23zwshdx92jm6ce88fgc90rtqhjx8v0608qh5ssp0w94c`
+- **Consensus key** (ed25519): used to sign blocks. It lives in `~/.steemvm/config/priv_validator_key.json` and is
+  created when the node is initialized. Its public key (`steemvalconspub…`) is the one in `validator.json`.
+- **Operator / account key** (`eth_secp256k1`, coin type 60): holds your STEEM, signs staking and governance
+  transactions, and is the key your oracle client signs attestations and price votes with. Its `steem1…` and `0x…`
+  addresses are two encodings of the same account; the mnemonic works in MetaMask too.
+- **Steem active key**: your Steem account's key, used by the `svm.bank` signer in the oracle client.
+- **Node key**: the node's p2p identity (`node_key.json`).
 
-- **Application keys**: These keys are created from the application and used to sign transactions. As a validator,
-you will probably use one key to sign staking-related transactions, and another key to sign oracle-related
-transactions. Application keys are associated with a public key `evmospub-` and an address `evmos-`. Both
-are derived from account keys generated by `evmosd keys add`.
-
-:::warning
-A validator's operator key is directly tied to an application key, but uses reserved prefixes solely for this
-purpose: `evmosvaloper` and `evmosvaloperpub`
-:::
+The consensus key must be online to sign blocks, so protect it with a [KMS](./../security/tendermint-kms) if you can.
+Keep the operator key's mnemonic offline.
 
 </details>
 
@@ -160,24 +184,18 @@ purpose: `evmosvaloper` and `evmosvaloperpub`
 
 <summary><b>What are the different states a validator can be in?</b></summary>
 
-After a validator is created with a `create-validator` transaction, it can be in three states:
+After a validator is created with a `create-validator` transaction, it can be in these states:
 
-- `bonded`: Validator is in the active set and participates in consensus. Validator is earning rewards and can be
-slashed for misbehaviour.
-- `unbonding`: Validator is not in the active set and does not participate in consensus. Validator is not earning
-rewards, but can still be slashed for misbehaviour. This is a transition state from `bonded` to `unbonded`. If
-validator does not send a `rebond` transaction while in `unbonding` mode, it will take two weeks for the state
-transition to complete.
-- `unbonded`: Validator is not in the active set, and therefore not signing blocks. Unbonded validators cannot be
-slashed, but do not earn any rewards from their operation. It is still possible to delegate EVMOS to this
-validator. Un-delegating from an `unbonded` validator is immediate.
+- `bonded`: the validator is in the active set and participates in consensus. It earns rewards and can be slashed
+  for misbehavior.
+- `unbonding`: the validator left the active set (it was jailed or fell out of the top 100). It earns nothing. Its
+  delegators can still be slashed for faults committed while bonded. Unbonding takes 21 days.
+- `unbonded`: the validator is not in the active set and not unbonding.
 
-Delegators have the same state as their validator.
+Delegators have the same states: unbonding their STEEM takes 21 days, during which it earns nothing.
 
-:::warning
-Delegations are not necessarily bonded. EVMOS can be delegated and bonded, delegated and unbonding, delegated and
-unbonded, or liquid.
-:::
+A validator can also be **jailed** (removed from the active set until it sends an unjail) or **tombstoned**
+(permanently removed after a double-sign).
 
 </details>
 
@@ -185,52 +203,9 @@ unbonded, or liquid.
 
 <summary><b>What is "self-bond"? How can I increase my "self-bond"?</b></summary>
 
-The validator operator's "self-bond" refers to the amount of EVMOS stake delegated to itself. You can increase your
-self-bond by delegating more EVMOS to your validator account.
-
-</details>
-
-<details>
-
-<summary><b>Is there a testnet faucet?</b></summary>
-
-If you want to obtain coins for the testnet, you can do so by using the [faucet](https://faucet.evmos.dev/).
-
-</details>
-
-<details>
-
-<summary><b>Is there a minimum amount of EVMOS that must be staked to be an active (bonded) validator?</b></summary>
-
-There is no minimum. The top 150 validators with the highest total stake (where
-`total stake = self-bonded stake + delegators stake`) are the active validators.
-
-</details>
-
-<details>
-
-<summary><b>How will delegators choose their validators?</b></summary>
-
-Delegators are free to choose validators according to their own subjective criteria. That said, criteria anticipated to
-be important include:
-
-- **Amount of self-bonded EVMOS:** Number of EVMOS a validator self-bonded to its staking pool. A validator with higher
-amount of self-bonded EVMOS has more skin in the game, making it more liable for its actions.
-
-- **Amount of delegated EVMOS:** Total number of EVMOS delegated to a validator. A high stake shows that the community
-trusts this validator, but it also means that this validator is a bigger target for hackers. Validators are expected
-to become less and less attractive as their amount of delegated EVMOS grows. Bigger validators also increase the
-centralization of the network.
-
-- **Commission rate:** Commission applied on revenue by validators before it is distributed to their delegators
-
-- **Track record:** Delegators will likely look at the track record of the validators they plan to delegate to. This
-includes seniority, past votes on proposals, historical average uptime and how often the node was compromised.
-
-Apart from these criteria, there will be a possibility for validators to signal a website address to complete their
-resume. Validators will need to build reputation one way or another to attract delegators. For example, it would be
-a good practice for validators to have their setup audited by third parties. Note though, that the Evmos team will
-not approve or conduct any audit itself.
+The self-bond is the STEEM the operator delegates to its own validator. To increase it, delegate from the operator
+key to your own `steemvaloper1…` address with `steemvmd tx staking delegate`. Running `create-validator` again doesn't
+add stake. Delegating doesn't re-check your Steem identity.
 
 </details>
 
@@ -238,31 +213,63 @@ not approve or conduct any audit itself.
 
 <details>
 
-<summary><b>Do validators need to be publicly identified?</b></summary>
+<summary><b>What are the responsibilities of a validator?</b></summary>
 
-No, they do not. Each delegator will value validators based on their own criteria. Validators will be able(and are
-advised) to register a website address when they nominate themselves so that they can advertise their operation as
-they see fit. Some delegators may prefer a website that clearly displays the team running the validator and their
-resume, while others might prefer anonymous validators with positive track records. Most likely both identified
-and anonymous validators will coexist in the validator set.
+- **Run the node.** Keep it online and in sync, on the version the chain runs.
+- **Run exactly one oracle client.** It performs three duties: bridge attestations, the price feed, and the
+  `svm.bank` signer. See [Run the oracle client](./../oracle).
+- **Keep the oracle healthy.** It needs a working Steem RPC, some liquid STEEM for price-feed gas, and Resource
+  Credits on your Steem account for signer votes.
+- **Upgrade on time.** Stage each coordinated upgrade before its height (`./update.sh`).
+- **Vote on governance proposals.** Delegators who don't vote inherit their validator's vote. Watch parameter changes
+  to the bridge, such as `bridge_confirmation_threshold`, closely.
 
 </details>
 
 <details>
 
-<summary><b>What are the responsibilities of a validator?</b></summary>
+<summary><b>What is bridge duty?</b></summary>
 
-Validators have three main responsibilities:
+When something happens on Steem that the chain must act on (a deposit to `svm.bank`, a name registration, a payout
+from `svm.bank`), each validator's oracle client submits an attestation. The chain acts once validators holding at
+least 2/3 of bonded voting power have attested the **same** facts. Attestations from bonded validators are
+fee-exempt (up to 100 per validator per block).
 
-- **Be able to constantly run a correct version of the software:** validators need to make sure that their servers are
-always online and their private keys are not compromised.
+Each finalized event is a bridge-duty opportunity for every validator bonded when it finalized. From v0.0.9 an
+attestation counts as a hit if it lands within `bridge_grace_blocks` (100 blocks, about 10 minutes) after the event
+finalized.
 
-- **Provide oversight and feedback on correct deployment of community pool funds:** the Evmos protocol includes the a
-governance system for proposals to the facilitate adoption of its currencies. Validators are expected to hold budget
-executors to account to provide transparency and efficient use of funds.
+</details>
 
-Additionally, validators are expected to be active members of the community. They should always be up-to-date with the
-current state of the ecosystem so that they can easily adapt to any change.
+<details>
+
+<summary><b>What is price duty?</b></summary>
+
+The `x/oracle/data` module runs a commit-reveal price feed. Each vote period (600 blocks, about an hour) the oracle
+client commits a hash of its prices, and reveals them in the next period. The pairs are `STEEM/USD_External` and
+`SBD/USD_External` (from CoinMarketCap or CoinGecko), `STEEM/SBD_Internal` and `Price_Feed` (from Steem). Price
+votes are **not** fee-exempt; they pay 1 gwei gas.
+
+</details>
+
+<details>
+
+<summary><b>What is the svm.bank signer?</b></summary>
+
+`@svm.bank`, the gateway account on Steem, is a multisig of the validators' Steem accounts, weighted by stake (weights
+sum to 10,000, threshold 7,500). Each oracle client's signer approves and executes bridge-out payouts and keeps the
+weights equal to stake, using only the validator's Steem active key. See
+[The svm.bank multisig](./../svm-bank-multisig).
+
+</details>
+
+<details>
+
+<summary><b>Do validators need to be publicly identified?</b></summary>
+
+Yes. Every SteemVM validator is a verified Steem account: its moniker is the username and its `details` carry the
+account's public keys. Anyone can read a validator's identity with
+`steemvmd query steembridge validator-identity <steemvaloper-address>`.
 
 </details>
 
@@ -270,43 +277,97 @@ current state of the ecosystem so that they can easily adapt to any change.
 
 <summary><b>What does staking imply?</b></summary>
 
-Staking EVMOS can be thought of as a safety deposit on validation activities. When a validator or a delegator wants to
-retrieve part or all of their deposit, they send an unbonding transaction. Then, the deposit undergoes a *two week
-unbonding period* during which they are liable to being slashed for potential misbehavior committed by the validator
-before the unbonding process started.
+Staking STEEM can be thought of as a safety deposit on validation activities. When a validator or a delegator wants
+to retrieve part or all of their deposit, they send an unbonding transaction. The STEEM then goes through a 21-day
+unbonding period during which it is liable to being slashed for faults committed before the unbonding process
+started.
 
-Validators, and by association delegators, receive block provisions, block rewards, and fee rewards. If a validator
-misbehaves, a certain portion of its total stake is slashed (the severity of the penalty depends on the type
-of misbehavior). This means that every user that bonded EVMOS to this validator gets penalized in proportion
-to its stake. Delegators are therefore incentivized to delegate to validators that they anticipate will function safely.
-
-</details>
-<details>
-
-<summary><b>Can a validator run away with its delegators' EVMOS?</b></summary>
-
-By delegating to a validator, a user delegates staking power. The more staking power a validator has, the more weight
-it has in the consensus and processes. This does not mean that the validator has custody of its delegators' EVMOS.
-*By no means can a validator run away with its delegator's funds*.
-
-Even though delegated funds cannot be stolen by their validators, delegators are still liable if their validators
-misbehave. In such case, each delegators' stake will be partially slashed in proportion to their relative stake.
+Validators, and by association delegators, receive fee rewards. If a validator misbehaves, a certain portion of its
+total stake is slashed. This means that every delegator that bonded STEEM to this validator gets penalized in
+proportion to its bond.
 
 </details>
 
 <details>
 
-<summary><b>How often will a validator be chosen to propose the next block? Does it go up with the quantity of EVMOS
+<summary><b>Can a validator run away with its delegators' STEEM?</b></summary>
+
+No. By delegating to a validator, a user delegates voting power; the delegated STEEM stays in the delegator's
+account and only the delegator can unbond it.
+
+Validators as a group are trusted for the bridge: validators holding 2/3 of bonded voting power decide what happened
+on Steem, and validators holding 75% of `svm.bank`'s weight (which follows stake) control the gateway's funds. This is
+why stake should be spread over many independent validators.
+
+</details>
+
+<details>
+
+<summary><b>How often will a validator be chosen to propose the next block? Does it go up with the quantity of STEEM
 staked?</b></summary>
 
-The validator that is selected to mine the next block is called the **proposer**, the "leader" in the consensus for the
-round. Each proposer is selected deterministically, and the frequency of being chosen is equal to the relative total
-stake (where total stake = self-bonded stake + delegators stake) of the validator. For example, if the total
-bonded stake across all validators is 100 EVMOS, and a validator's total stake is 10 EVMOS, then this validator
-will be chosen 10% of the time as the proposer.
+The validator selected to propose the next block is called the proposer. CometBFT selects proposers with a weighted
+round-robin in which each validator is chosen in proportion to its voting power. A validator with 10% of the bonded
+stake proposes about 10% of the blocks.
 
-To understand more about the proposer selection process in Tendermint BFT consensus, read more
-[in their official docs](https://docs.tendermint.com/master/spec/consensus/proposer-selection.html).
+</details>
+
+## Slashing and Jailing
+
+<details>
+
+<summary><b>What are the slashing conditions?</b></summary>
+
+**Consensus (x/slashing):**
+
+| Fault | Rule | Penalty |
+|---|---|---|
+| Downtime | Signed fewer than 50% of the last 100 blocks | 1% slash, jailed for 10 minutes |
+| Double-signing | Signed two different blocks at the same height | 5% slash, tombstoned (permanent) |
+
+**Oracle duty (x/oracle):** once per `slash_window`, each validator's price and bridge duties are scored together
+(weight 0.5 each; a duty with nothing to do that window is left out). The validator is slashed and jailed if:
+
+- its combined score is below 50% (`below_min_valid`), or
+- it hit **none** of an active duty (`price_duty_floor`, `bridge_duty_floor`), however well it did on the other.
+
+| Parameter | From v0.0.9 | Under proposal 1 (until v0.0.9) |
+|---|---|---|
+| `slash_window` | 14,400 blocks (about 1 day) | 100,800 blocks (about 7 days) |
+| `slash_fraction` | 1% | 0.1% |
+
+The v0.0.9 upgrade also clears the miss counts collected before it.
+
+</details>
+
+<details>
+
+<summary><b>My validator is jailed. How do I unjail it?</b></summary>
+
+Run `./unjail.sh --check` from the repository to see why, and `./unjail.sh` to fix and unjail. It reads the jail type
+from the chain and only sends an unjail that can succeed:
+
+- **x/oracle jail**: no lock time. It fixes the oracle (`fix-oracle.sh`), moves its Steem scan cursor up to the head
+  (never past an event still waiting for attestations), then unjails.
+- **Downtime jail**: waits until `jailed_until`, 10 minutes after the jail.
+- **Self-bond too low**: stops; delegate more first.
+- **Tombstoned**: stops; no unjail is possible. Create a new validator with a new consensus key.
+
+`./unjail.sh --install-cron` runs it every 10 minutes, unjailing as soon as possible and catching up an oracle that
+falls more than an hour behind Steem while bonded. The unjail transaction costs about 0.0002 STEEM.
+
+</details>
+
+<details>
+
+<summary><b>Are there any best practice guides on preventing double-signing?</b></summary>
+
+- Never run two nodes with the same `priv_validator_key.json`, not even briefly while migrating to a new server.
+  Stop the old node and make sure it can't restart before starting the new one.
+- `./reset.sh` and `./update.sh --resync` keep the consensus key; never copy it to a second machine as a "backup
+  node".
+- Consider a [CometBFT KMS](./../security/tendermint-kms) with double-sign protection, or a threshold signer such as
+  Horcrux.
 
 </details>
 
@@ -316,17 +377,14 @@ To understand more about the proposer selection process in Tendermint BFT consen
 
 <summary><b>What is the incentive to stake?</b></summary>
 
-Each member of a validator's staking pool earns different types of revenue:
+Each member of a validator's staking pool earns a share of the fees the chain distributes. There is no inflation on
+SteemVM, so rewards come only from fees:
 
-- **Block rewards:** Native tokens of applications run by validators (e.g. EVMOS on Evmos) are inflated to produce
-block provisions. These provisions exist to incentivize EVMOS holders to bond their stake, as non-bonded EVMOS will
-be diluted over time.
-- **Transaction fees:** Evmos maintains a whitelist of token that are accepted as fee payment. The initial fee token is
-the `evmos`.
+- **Transaction fees**: 50% of every block's transaction fees go to stakers.
+- **Bridge fees**: the 0.25% bridge fee on deposits and bridge-outs goes 100% to stakers.
 
-This total revenue is divided among validators' staking pools according to each validator's weight. Then, within each
-validator's staking pool the revenue is divided among delegators in proportion to each delegator's stake. A commission
-on delegators' revenue is applied by the validator before it is distributed.
+Rewards are distributed to validators in proportion to their voting power, and each validator takes its commission
+before passing the rest to its delegators.
 
 </details>
 
@@ -334,10 +392,8 @@ on delegators' revenue is applied by the validator before it is distributed.
 
 <summary><b>What is the incentive to run a validator?</b></summary>
 
-Validators earn proportionally more revenue than their delegators because of commissions.
-
-Validators also play a major role in governance. If a delegator does not vote, they inherit the vote from their
-validator. This gives validators a major responsibility in the ecosystem.
+Validators earn proportionally more than their delegators because of the commission they charge on their delegators'
+rewards.
 
 </details>
 
@@ -345,34 +401,11 @@ validator. This gives validators a major responsibility in the ecosystem.
 
 <summary><b>What is a validator's commission?</b></summary>
 
-Revenue received by a validator's pool is split between the validator and its delegators. The validator can apply a
-commission on the part of the revenue that goes to its delegators. This commission is set as a percentage.
-Each validator is free to set its initial commission, maximum daily commission change rate and maximum commission.
-Evmos enforces the parameter that each validator sets. These parameters can only be defined when initially declaring
-candidacy, and may only be constrained further after being declared.
-
-</details>
-
-<details>
-
-<summary><b>How are block provisions distributed?</b></summary>
-
-Block provisions (rewards) are distributed proportionally to all validators relative to their total stake (voting power).
-This means that even though each validator gains EVMOS with each provision, all validators will still maintain equal
-weight.
-
-Let us take an example where we have 10 validators with equal staking power and a commission rate of 1%. Let us also
-assume that the provision for a block is 1000 EVMOS and that each validator has 20% of self-bonded EVMOS. These tokens
-do not go directly to the proposer. Instead, they are evenly spread among validators. So now each validator's pool
-has 100 EVMOS. These 100 EVMOS will be distributed according to each participant's stake:
-
-- Commission: `100*80%*1% = 0.8 EVMOS`
-- Validator gets: `100\*20% + Commission = 20.8 EVMOS`
-- All delegators get: `100\*80% - Commission = 79.2 EVMOS`
-
-Then, each delegator can claim its part of the 79.2 EVMOS in proportion to their stake in the validator's staking pool.
-Note that the validator's commission is not applied on block provisions. Note that block rewards (paid in EVMOS) are
-distributed according to the same mechanism.
+Revenue received by a validator's pool is split between the validator and its delegators. The validator applies a
+commission on the part of the revenue that goes to its delegators. This commission is set as a percentage. Each
+validator is free to set its initial commission, maximum daily commission change rate and maximum commission. The
+chain's `min_commission_rate` is 0; the validators on mainnet currently charge 10%, the default of the setup scripts.
+The validator's commission parameters are public.
 
 </details>
 
@@ -380,105 +413,28 @@ distributed according to the same mechanism.
 
 <summary><b>How are fees distributed?</b></summary>
 
-Fees are similarly distributed with the exception that the block proposer can get a bonus on the fees of the block it
-proposes if it includes more than the strict minimum of required precommits.
+Every block, before the distribution module runs, the bridge module splits the fees collected:
 
-When a validator is selected to propose the next block, it must include at least ⅔ precommits for the previous block in
-the form of validator signatures. However, there is an incentive to include more than ⅔ precommits in the form of a
-bonus. The bonus is linear: it ranges from 1% if the proposer includes ⅔rd precommits (minimum for the block to be
-valid) to 5% if the proposer includes 100% precommits. Of course the proposer should not wait too long or other
-validators may timeout and move on to the next proposer. As such, validators have to find a balance between
-wait-time to get the most signatures and risk of losing out on proposing the next block. This mechanism aims
-to incentivize non-empty block proposals, better networking between validators as well as to mitigate censorship.
+| Share | Destination |
+|---|---|
+| 50% of transaction fees | Stakers (validators and delegators, by voting power) |
+| 25% of transaction fees | Community pool |
+| 25% of transaction fees | Burned (sent to the `steemblackhole` module account, burned every block) |
+| 100% of bridge fees | Stakers (from the `bridge_reward` module account) |
 
-Let's take a concrete example to illustrate the aforementioned concept. In this example, there are 10 validators with
-equal stake. Each of them applies a 1% commission and has 20% of self-bonded EVMOS. Now comes a successful block
-that collects a total of 1005 EVMOS in fees. Let's assume that the proposer included 100% of the signatures in its
-block. It thus obtains the full bonus of 5%.
+The distribution module's `community_tax` is 0, so the stakers' share isn't taxed again.
 
-We have to solve this simple equation to find the reward $R$ for each validator:
-
-$$9R ~ + ~ R ~ + ~ 5\%(R) ~ = ~ 1005 ~ \Leftrightarrow ~ R ~ = ~ 1005 ~/ ~10.05 ~ = ~ 100$$
-
-- For the proposer validator:
-
-    - The pool obtains $R ~ + ~ 5\%(R)$: 105 EVMOS
-    - Commission: $105 ~ *~ 80\% ~* ~ 1\%$ = 0.84 EVMOS
-    - Validator's reward: $105 ~ * ~ 20\% ~ + ~ Commission$ = 21.84 EVMOS
-    - Delegators' rewards: $105 ~ * ~ 80\% ~ - ~ Commission$ = 83.16 EVMOS \(each delegator will be able to claim its portion
-of these rewards in proportion to their stake\)
-
-    - The pool obtains $R$: 100 EVMOS
-    - Commission: $100 ~ *~ 80\% ~* ~ 1\%$ = 0.8 EVMOS
-    - Validator's reward: $100 ~ * ~ 20\% ~ + ~ Commission$ = 20.8 EVMOS
-    - Delegators' rewards: $100 ~ * ~ 80\% ~ - ~ Commission$ = 79.2 EVMOS \(each delegator will be able to claim its portion
-of these rewards in proportion to their stake\
+Validator attestations and name confirmations are fee-exempt; ordinary transactions pay at least the 1 gwei
+(`1000000000asteem` per gas) floor.
 
 </details>
 
 <details>
 
-<summary><b>What are the slashing conditions?</b></summary>
+<summary><b>Do validators need to self-bond STEEM?</b></summary>
 
-If a validator misbehaves, its bonded stake along with its delegators' stake and will be slashed. The severity of the
-punishment depends on the type of fault. There are 3 main faults that can result in slashing of funds for a validator
-and its delegators:
-
-- **Double-signing:** If someone reports on chain A that a validator signed two blocks at the same height on chain A and
-chain B, and if chain A and chain B share a common ancestor, then this validator will get slashed on chain A. The penalty
-for double signing is 10.00% of total stake.
-
-- **Downtime:** If a validator misses more than 50% of the last 90.000 blocks, they will get slashed by 0.50%.
-- **Unavailability:** If a validator's signature has not been included in the last X blocks, the validator will get
-slashed by a marginal amount proportional to X. If X is above a certain limit Y, then the validator will get unbonded.
-
-Note that even if a validator does not intentionally misbehave, it can still be slashed if its node crashes, looses
-connectivity, gets DDoSed, or if its private key is compromised.
-
-Here are some links to community's learning from double signing worth a look:
-
-- [Learnings from BlockDaemon](https://blockdaemon.com/documentation/evmos-post-mortem/)
-
-</details>
-
-<details>
-
-<summary><b>Are there any best practice guides on preventing double-signing?</b></summary>
-
-There is an awesome guide. Polkachu is a validator on Evmos and they have wrote [this page](https://github.com/polkachu/validator-guide/blob/main/validator_server_migration_best_practice.md)
-to help out.
-
-</details>
-
-<details>
-
-<summary><b>Do validators need to self-bond EVMOS?</b></summary>
-
-No, they do not. A validators total stake is equal to the sum of its own self-bonded stake and of its delegated stake.
-This means that a validator can compensate its low amount of self-bonded stake by attracting more delegators. This is
-why reputation is very important for validators.
-
-Even though there is no obligation for validators to self-bond EVMOS, delegators should want their validator to have
-self-bonded EVMOS in their staking pool. In other words, validators should have skin-in-the-game.
-
-In order for delegators to have some guarantee about how much skin-in-the-game their validator has, the latter can signal
-a minimum amount of self-bonded EVMOS. If a validator's self-bond goes below the limit that it predefined, this
-validator and all of its delegators will unbond.
-
-</details>
-
-<details>
-
-<summary><b>How to prevent concentration of stake in the hands of a few top validators?</b></summary>
-
-For now the community is expected to behave in a smart and self-preserving way. When a mining pool in Bitcoin gets too
-much mining power the community usually stops contributing to that pool. Evmos will rely on the same effect initially.
-In the future, other mechanisms will be deployed to smoothen this process as much as possible:
-
-- **Penalty-free re-delegation:** This is to allow delegators to easily switch from one validator to another, in order
-to reduce validator stickiness.
-- **UI warning:** Wallets can implement warnings that will be displayed to users if they want to delegate to a validator
-that already has a significant amount of staking power.
+Yes, at least `min-self-delegation`. In practice validators self-bond a meaningful amount: the setup scripts stake 400
+STEEM. A validator's self-bond is skin in the game that delegators can see.
 
 </details>
 
@@ -488,11 +444,8 @@ that already has a significant amount of staking power.
 
 <summary><b>What are hardware requirements?</b></summary>
 
-Validators should expect to provision one or more data center locations with redundant power, networking, firewalls,
-HSMs and servers.
-
-We expect that a modest level of hardware specifications will be needed initially and that they might rise as network
-use increases. Participating in the testnet is the best way to learn more.
+The validators on mainnet run on cloud servers with at least 2 vCPU, 4 GB of RAM and 80 GB of SSD. 4 vCPU and 8 GB
+of RAM are recommended. Disk use grows with the chain.
 
 </details>
 
@@ -500,7 +453,11 @@ use increases. Participating in the testnet is the best way to learn more.
 
 <summary><b>What are software requirements?</b></summary>
 
-In addition to running an Evmos node, validators should develop monitoring, alerting and management solutions.
+Linux with Docker and the Docker Compose plugin. The repository's scripts (`install.sh`, `new-validator.sh`,
+`update.sh`, `reset.sh`, `unjail.sh`, `fix-oracle.sh`, `update_peers.sh`) cover setup and operations. To run without
+Docker you need Go and a C compiler to build `steemvmd`, and cosmovisor.
+
+In addition, validators should run monitoring and alerting for their node and oracle.
 
 </details>
 
@@ -508,21 +465,8 @@ In addition to running an Evmos node, validators should develop monitoring, aler
 
 <summary><b>What are bandwidth requirements?</b></summary>
 
-Evmos has the capacity for very high throughput compared to chains like Ethereum or Bitcoin.
-
-As such, we recommend that the data center nodes only connect to trusted full nodes in the cloud or other validators
-that know each other socially. This relieves the data center node from the burden of mitigating denial-of-service attacks.
-
-Ultimately, as the network becomes more used, one can realistically expect daily bandwidth on the order of several gigabytes.
-
-</details>
-
-<details>
-
-<summary><b>What does running a validator imply in terms of logistics?</b></summary>
-
-A successful validator operation will require the efforts of multiple highly skilled individuals and continuous operational
-attention. This will be considerably more involved than running a bitcoin miner for instance.
+Modest. The node gossips blocks every 6 seconds, and the oracle client polls Steem RPC nodes and a price API. Port
+`26656` must be reachable from the internet for p2p.
 
 </details>
 
@@ -530,25 +474,10 @@ attention. This will be considerably more involved than running a bitcoin miner 
 
 <summary><b>How to handle key management?</b></summary>
 
-Validators should expect to run an HSM that supports ed25519 keys. Here are potential options:
-
-- YubiHSM 2
-- Ledger Nano S
-- Ledger BOLOS SGX enclave
-- Thales nShield support
-- [Strangelove Horcrux](https://github.com/strangelove-ventures/horcrux)
-
-The Evmos team does not recommend one solution above the other. The community is encouraged to bolster the effort to
-improve HSMs and the security of key management.
-
-</details>
-
-<details>
-
-<summary><b>What can validators expect in terms of operations?</b></summary>
-
-Running effective operation is the key to avoiding unexpectedly unbonding or being slashed. This includes being able to
-respond to attacks, outages, as well as to maintain security and isolation in your data center.
+- Back up the consensus key and the operator mnemonic offline.
+- Keep only the Steem **active** key on the server, in `oracle/.env` (mode 600).
+- Consider an HSM that supports ed25519 keys for the consensus key, through a KMS: YubiHSM 2, the Ledger Tendermint
+  app, or a threshold signer such as [Horcrux](https://github.com/strangelove-ventures/horcrux).
 
 </details>
 
@@ -556,8 +485,11 @@ respond to attacks, outages, as well as to maintain security and isolation in yo
 
 <summary><b>What are the maintenance requirements?</b></summary>
 
-Validators should expect to perform regular software updates to accommodate upgrades and bug fixes. There will inevitably
-be issues with the network early in its bootstrapping phase that will require substantial vigilance.
+Validators perform regular software upgrades. Coordinated upgrades are scheduled by governance and run by cosmovisor:
+run `./update.sh` any time between the proposal passing and the upgrade height, and the node switches binaries by
+itself at the height. See [Upgrades](./../upgrades).
+
+Keep an eye on the oracle client too: Steem RPC nodes come and go, and `./fix-oracle.sh` re-points it at working ones.
 
 </details>
 
@@ -565,27 +497,19 @@ be issues with the network early in its bootstrapping phase that will require su
 
 <summary><b>How can validators protect themselves from Denial-of-Service attacks?</b></summary>
 
-Denial-of-service attacks occur when an attacker sends a flood of internet traffic to an IP address to prevent the server
-at the IP address from connecting to the internet.
+Denial-of-service attacks occur when an attacker sends a flood of internet traffic to an IP address to prevent the
+server at the IP address from connecting to the internet.
 
-An attacker scans the network, tries to learn the IP address of various validator nodes and disconnect them from
-communication by flooding them with traffic.
+The shipped `docker-compose.yml` exposes only the p2p port `26656`; RPC, REST, gRPC and EVM JSON-RPC are bound to
+`127.0.0.1`. Keep it that way, and serve public endpoints from a separate full node.
 
-One recommended way to mitigate these risks is for validators to carefully structure their network topology in a so-called
-sentry node architecture.
+One recommended way to mitigate further risks is for validators to carefully structure their network topology in a
+so-called sentry node architecture. Validator nodes only connect to full nodes they trust because they operate them
+themselves or are run by other validators they know socially. Sentry nodes can be quickly spun up or change their IP
+addresses, and because the links to the sentry nodes are in private IP space, an internet-based attack cannot disturb
+them directly. This will ensure validator block proposals and votes always make it to the rest of the network.
 
-Validator nodes should only connect to full-nodes they trust because they operate them themselves or are run by other
-validators they know socially. A validator node will typically run in a data center. Most data centers provide direct
-links the networks of major cloud providers. The validator can use those links to connect to sentry nodes in the cloud.
-This shifts the burden of denial-of-service from the validator's node directly to its sentry nodes, and may require new
-sentry nodes be spun up or activated to mitigate attacks on existing ones.
-
-Sentry nodes can be quickly spun up or change their IP addresses. Because the links to the sentry nodes are in private
-IP space, an internet based attacked cannot disturb them directly. This will ensure validator block proposals and votes
-always make it to the rest of the network.
-
-It is expected that good operating procedures on that part of validators will completely mitigate these threats.
-
-For more on sentry node architecture, see [this](https://forum.cosmos.network/t/sentry-node-architecture-overview/454).
+For more on sentry node architecture, see [Validator Security](./../security#sentry-nodes-ddos-protection) and
+[this forum post](https://forum.cosmos.network/t/sentry-node-architecture-overview/454).
 
 </details>

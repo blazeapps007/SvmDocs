@@ -4,15 +4,27 @@ sidebar_position: 5
 
 # Bugs
 
-When creating a Layer 1 (L1) protocol chain, taking security seriously is of utmost importance. L1 protocols are the
-backbone of the blockchain ecosystem, and any security vulnerabilities within the L1 can lead to a range of potential
-consequences, from financial loss to reputation damage to even the collapse of the entire network. As such, security
-is an essential aspect of developing any L1 protocol chain, and security must be considered at every step of the
-development process. Check out our [Audits](./security/audits).
+SteemVM holds bridged STEEM and SBD, and its validators control the `svm.bank` gateway on Steem.
+A bug in the chain, the bridge or the oracle clients can cost users real funds, so please report what you find.
+Before you report, you may want to read the [Security Overview](./security/index.md),
+which lists what the chain enforces and the risks that are already known.
 
-Despite our best efforts, security issues may still arise in our L1 protocol chain. In such cases, we encourage our users
-to report any vulnerabilities or bugs they may find. For sensitive bugs, we ask that users submit the issue to
-[Evmos Security](mailto:security@evmos.org), which is a third-party security platform that helps us identify, triage,
-and resolve security issues in a confidential and secure manner. For non-sensitive bugs, we encourage users to file an
-open ticket on our [Evmos Github Repo](https://github.com/evmos/evmos) so that our team can address the issue as quickly
-as possible.
+## Security vulnerabilities
+
+All reports are public, security vulnerabilities included. As the
+[security policy](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/SECURITY.md)
+says, open an issue on the
+[SteemVM GitHub repository](https://github.com/blazeapps007/SteemVirtualMachine-EVM/issues). There is no private
+reporting channel. Give enough detail to reproduce the problem: the release (`steemvmd version`), the transactions or blocks involved,
+and what you expected to happen.
+
+## Other bugs
+
+For bugs that don't put funds or the chain at risk (documentation errors, a script that fails, a confusing
+error message), open an issue on the
+[SteemVM GitHub repository](https://github.com/blazeapps007/SteemVirtualMachine-EVM/issues).
+Include the release you run, how you run the node (Docker Compose, cosmovisor or bare metal), the command you ran
+and its output.
+
+Bugs in an upstream component (cosmos/evm, the Cosmos SDK, CometBFT, ibc-go) can be reported upstream as well.
+Follow that project's own security policy for vulnerabilities.

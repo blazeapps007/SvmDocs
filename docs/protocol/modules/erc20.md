@@ -1,42 +1,41 @@
 # `erc20`
 
 :::tip
-**Note:** Working on a governance proposal related to the ERC-20 Module?
-Make sure to look at [Evmos Governance](https://academy.evmos.org/articles/governance/),
-and specifically the [best practices](https://academy.evmos.org/articles/governance/best-practices).
+**Note:** Working on a governance proposal related to the ERC-20 module? See
+[Drafting a proposal](../steemvmd-cli/proposal-draft.md).
 :::
 
 ## Abstract
 
-This document specifies the internal `x/erc20` module of the Evmos Hub.
+This document specifies the `erc20` module of [cosmos/evm](https://github.com/cosmos/evm) (v0.7.5) as SteemVM uses it.
+The module keeps a registry of **token pairs**: a bank coin and an ERC-20 contract address that represent the same
+asset in the Cosmos and EVM parts of the chain.
 
-The `x/erc20` module enables the Evmos Hub to support a trustless, on-chain bidirectional internal conversion of tokens
-between Evmos' EVM and Cosmos runtimes, specifically the `x/evm` and `x/bank` modules.
-This allows token holders on Evmos to instantaneously convert their native Cosmos `sdk.Coins`
-(in this document referred to as "Coin(s)") to ERC-20 (aka "Token(s)") and vice versa,
-while retaining fungibility with the original asset on the issuing environment/runtime (EVM or Cosmos)
-and preserving ownership of the ERC-20 contract.
+There are two kinds of token pair:
 
-This conversion functionality is fully governed by native EVMOS token holders
-who manage the canonical `TokenPair` registrations (ie, ERC20 ←→ Coin mappings).
-This governance functionality is implemented using the Cosmos-SDK `gov` module
-with custom proposal types for registering and updating the canonical mappings respectively.
+- **Native coins** (owner `OWNER_MODULE`). The ERC-20 is not a contract but a precompile that reads and writes the
+  coin's bank balance directly, so there is a **single token representation**: one balance, visible as a bank coin
+  and as an ERC-20. Nothing needs to be converted. SteemVM's bridged SBD works this way.
+- **Native ERC-20s** (owner `OWNER_EXTERNAL`). A real ERC-20 contract deployed on SteemVM, registered so that its
+  tokens can be converted to and from a bank coin (for example to send them over IBC). Conversion escrows the tokens
+  in the module and mints coins, and the reverse.
 
-Why is this important? Cosmos and the EVM are two runtimes that are not compatible by default.
-The native Cosmos Coins cannot be used in applications that require the ERC-20 standard.
-Cosmos coins are held on the `x/bank` module (with access to module methods like querying the supply or balances)
-and ERC-20 Tokens live on smart contracts.
-This problem is similar to [wETH](https://coinmarketcap.com/alexandria/article/what-is-wrapped-ethereum-weth),
-with the difference, that it not only applies to gas tokens (like EVMOS),
-but to all Cosmos Coins (IBC vouchers, staking and gov coins, etc.) as well.
+STEEM itself is not a token pair: `asteem` is the EVM's native gas token (`msg.value`, `eth_getBalance`).
 
-With the `x/erc20` users on Evmos can
+## SteemVM token pairs
 
-- use existing native cosmos assets (like OSMO or ATOM) on EVM-based chains, e.g.
-for Trading IBC tokens on DeFi protocols, buying NFT, etc.
-- transfer existing tokens on Ethereum and other EVM-based chains to Evmos
-to take advantage of application-specific chains in the Cosmos ecosystem
-- build new applications that are based on ERC-20 smart contracts and have access to the Cosmos ecosystem.
+| Denom | ERC-20 address | Owner | Enabled |
+| --- | --- | --- | --- |
+| `asbd` (bridged SBD, 18 decimals) | `0x0000000000000000000000000000000000000901` | `OWNER_MODULE` | `true` |
+
+The SBD pair is registered by the chain itself when it starts from genesis (`app/register_sbd.go`, called from
+`InitChainer`): the module stores the pair and enables a dynamic ERC-20 precompile at `0x…0901`, and the bank gets
+`asbd` metadata (symbol `SBD`, display denom `sbd`, 18 decimals). It is the only token pair on mainnet. Wallets and
+contracts use it like any ERC-20: `balanceOf`, `transfer`, `approve`, `transferFrom`. See
+[SBD ERC-20](/develop/smart-contracts/sbd-erc20).
+
+Check the live list with
+[`https://api.steemvmscan.com/cosmos/evm/erc20/v1/token_pairs`](https://api.steemvmscan.com/cosmos/evm/erc20/v1/token_pairs).
 
 ## Contents
 
@@ -44,697 +43,210 @@ to take advantage of application-specific chains in the Cosmos ecosystem
 2. **[State](#state)**
 3. **[State Transitions](#state-transitions)**
 4. **[Transactions](#transactions)**
-5. **[Hooks](#hooks)**
-6. **[Events](#events)**
-7. **[Parameters](#parameters)**
-8. **[Clients](#clients)**
+5. **[Events](#events)**
+6. **[Parameters](#parameters)**
+7. **[Clients](#clients)**
 
 ## Concepts
 
 ### Token Pair
 
-The `x/erc20` module maintains a canonical one-to-one mapping of native Cosmos Coin denomination
-to ERC20 Token contract addresses (i.e `sdk.Coin` ←→ ERC20), called `TokenPair`.
-The conversion of the ERC20 tokens ←→ Coin of a given pair can be enabled or disabled via governance.
+A token pair is the mapping between a bank denomination and an ERC-20 contract address. It records which side is
+the original (the owner), and whether the pair is enabled. The "pair" does not imply an exchange: both sides stand
+for the same asset.
 
 ### Token Pair Registration
 
-Users can register a new token pair proposal through the governance module
-and initiate a vote to include the token pair in the module.
-Depending on which exists first, the coin or the token,
-you can either register a Cosmos Coin or a ERC20 Token to create a token pair.
-One proposal can inculde several token pairs.
+Pairs are created in three ways:
 
-When the proposal passes, the erc20 module registers the Cosmos Coin and ERC20 Token mapping on the application's store.
-
-#### Registration of a Cosmos Coin
-
-A native Cosmos Coin corresponds to an `sdk.Coin` that is native to the bank module.
-It can be either the native staking/gas denomination (e.g. EVMOS, ATOM, etc)
-or an IBC fungible token voucher (i.e. with denom format of `ibc/{hash}`).
-
-When a proposal is initiated for an existing native Cosmos Coin,
-the erc20 module will deploy a factory ERC20 contract,
-representing the ERC20 token for the token pair,
-giving the module ownership of that contract.
-
-#### Registration of an ERC20 token
-
-A proposal for an existing (i.e already deployed) ERC20 contract can be initiated too.
-In this case, the ERC20 maintains the original owner of the contract
-and uses an escrow & mint / burn & unescrow mechanism similar to the one defined by the
-[ICS20 - Fungible Token Transfer](https://github.com/cosmos/ibc/blob/master/spec/app/ics-020-fungible-token-transfer)
-specification.
-The token pair is composed of the original ERC20 token and a corresponding native Cosmos coin denomination.
-
-#### Token details and metadata
-
-Coin metadata is derived from the ERC20 token details (name, symbol, decimals) and vice versa.
-A special case is also described below that for the ERC20 representation of IBC fungible token (ICS20) vouchers.
-
-#### Coin Metadata to ERC20 details
-
-During the registration of a Cosmos Coin the following bank `Metadata` is used to deploy a ERC20 contract:
-
-- **Name**
-- **Symbol**
-- **Decimals**
-
-The native Cosmos Coin contains a more extensive metadata than the ERC20
-and includes all necessary details for the conversion into a ERC20 Token,
-which requires no additional population of data.
-
-#### IBC voucher Metadata to ERC20 details
-
-IBC vouchers should comply to the following standard:
-
-- **Name**: `{NAME} channel-{channel}`
-- **Symbol**:  `ibc{NAME}-{channel}`
-- **Decimals**:  derived from bank `Metadata`
-
-#### ERC20 details to Coin Metadata
-
-During the Registration of an ERC20 Token the Coin metadata is derived from the ERC20 metadata and the bank metadata:
-
-- **Description**: `Cosmos coin token representation of {contractAddress}`
-- **DenomUnits**:
-    - Coin: `0`
-    - ERC20: `{uint32(erc20Data.Decimals)}`
-- **Base**: `{"erc20/%s", address}`
-- **Display**: `{erc20Data.Name}`
-- **Name**: `{types.CreateDenom(strContract)}`
-- **Symbol:** `{erc20Data.Symbol}`
+1. **By the chain itself**, for a native coin. SteemVM registers `asbd` at genesis this way, at a fixed address.
+2. **By `MsgRegisterERC20`**, for an ERC-20 contract. On SteemVM, `permissionless_registration` is `true`, so **any
+   account** may register any ERC-20 contract, without a governance proposal. The module reads the contract's
+   `name`, `symbol` and `decimals` and creates bank metadata and a new denomination for it.
+3. **Automatically, for incoming IBC coins.** The transfer stack includes the erc20 middleware: when an `ibc/…`
+   voucher without a pair arrives, it is registered as a native coin with a dynamic ERC-20 precompile. No IBC
+   channels exist on mainnet yet.
 
 ### Token Pair Modifiers
 
-A valid token pair can be modified through several governance proposals.
-The internal conversion of a token pair can be toggled with `ToggleTokenConversionProposal`,
-so that the conversions between the token pair's tokens can be enabled or disabled.
+Governance can disable or re-enable conversions of a pair with `MsgToggleConversion`, and switch the whole module
+off with the `enable_erc20` parameter.
 
 ### Token Conversion
 
-Once a token pair proposal passes, the module allows for the conversion of that token pair.
-Holders of native Cosmos coins and IBC vouchers on the Evmos chain can convert their Coin into ERC20 Tokens,
-which can then be used in Evmos EVM, by creating a `ConvertCoin` Tx.
-Vice versa, the `ConvertERC20` Tx allows holders of ERC20 tokens on the Evmos chain
-to convert ERC-20 tokens back to their native Cosmos Coin representation.
+Conversion applies to pairs owned by an external ERC-20 contract:
 
-Depending on the ownership of the ERC20 contract,
-the ERC20 tokens either follow a burn/mint or a transfer/escrow mechanism during conversion.
+- `MsgConvertERC20` moves ERC-20 tokens from the sender into the module's escrow and mints the same amount of the
+  bank coin to the receiver.
+- `MsgConvertCoin` burns the bank coin and releases the escrowed ERC-20 tokens to the receiver.
+
+For native coin pairs, such as SBD, both messages fail with "native conversion disabled": there is nothing to convert,
+because the ERC-20 balance *is* the bank balance.
 
 ### Malicious Contracts
 
-The ERC20 standard is an interface that defines a set of method signatures (name, arguments and output)
-without defining its methods' internal logic.
-Therefore it is possible for developers to deploy contracts that contain hidden malicious behaviour within those methods.
-For instance, the ERC20 `transfer` method,
-which is responsible for sending an `amount` of tokens to a given `recipient` could include code
-to siphon some amount of tokens intended for the recipient into a different predefined account,
-which is owned by the malicious contract deployer.
-
-More sophisticated malicious implementations
-might also inherit code from customized ERC20 contracts that include malicous behaviour.
-For an overview of more extensive examples,
-please review the x/erc20 audit, section `IF-EVMOS-06: IERC20 Contracts may execute arbitrary code`.
-
-As the `x/erc20` module allows any arbitrary ERC20 contract to be registered through governance,
-it is essential that the proposer or the voters manually verify during voting phase
-that the proposed contract uses the default ERC20.sol implementation.
-
-Here are our recommendations for the reviewing process:
-
-- contract solidity code should be verified and accessable (e.g. using an explorer)
-- contract should be audited by a reputabele auditor
-- inherited contracts need to be verified for correctness
+Registration is permissionless, so a registered contract can be anything. A malicious or buggy ERC-20 can, for
+example, report balances that don't match transfers, change its behaviour after registration, or self-destruct. The
+module defends itself where it can: after each conversion it checks that the balances changed by exactly the
+expected amount, rejects unexpected `Approval` events, and removes a pair whose contract no longer has code. It can't
+make a bad token good. Check a contract before you convert tokens of it.
 
 ## State
 
 ### State Objects
 
-The `x/erc20` module keeps the following objects in state:
+| Object | Description |
+| --- | --- |
+| `TokenPair` | `erc20_address`, `denom`, `enabled`, `contract_owner` |
+| Token pair by ERC-20 | Index from contract address to pair ID |
+| Token pair by denom | Index from denomination to pair ID |
+| `Allowance` | ERC-20 allowances of precompile tokens: `erc20_address`, `owner`, `spender`, `value` |
+| Native and dynamic precompiles | Addresses of the ERC-20 precompiles the module serves |
 
-| State Object       | Description                                    | Key                         | Value               | Store |
-| ------------------ | ---------------------------------------------- | --------------------------- | ------------------- | ----- |
-| `TokenPair`        | Token Pair bytecode                            | `[]byte{1} + []byte(id)`    | `[]byte{tokenPair}` | KV    |
-| `TokenPairByERC20` | Token Pair id bytecode by erc20 contract bytes | `[]byte{2} + []byte(erc20)` | `[]byte(id)`        | KV    |
-| `TokenPairByDenom` | Token Pair id bytecode by denom string         | `[]byte{3} + []byte(denom)` | `[]byte(id)`        | KV    |
-
-#### Token Pair
-
-One-to-one mapping of native Cosmos coin denomination to ERC20 token contract addresses (i.e `sdk.Coin` ←→ ERC20).
-
-```go
-type TokenPair struct {
-	// address of ERC20 contract token
-	Erc20Address string `protobuf:"bytes,1,opt,name=erc20_address,json=erc20Address,proto3" json:"erc20_address,omitempty"`
-	// cosmos base denomination to be mapped to
-	Denom string `protobuf:"bytes,2,opt,name=denom,proto3" json:"denom,omitempty"`
-	// shows token mapping enable status
-	Enabled bool `protobuf:"varint,3,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	// ERC20 owner address ENUM (0 invalid, 1 ModuleAccount, 2 external address
-	ContractOwner Owner `protobuf:"varint,4,opt,name=contract_owner,json=contractOwner,proto3,enum=evmos.erc20.v1.Owner" json:"contract_owner,omitempty"`
-}
-```
-
-#### Token pair ID
-
-The unique identifier of a `TokenPair` is obtained by obtaining the SHA256 hash of the ERC20 hex contract address
-and the Coin denomination using the following function:
-
-```tsx
-tokenPairId = sha256(erc20 + "|" + denom)
-```
-
-#### Token Origin
-
-The `ConvertCoin` and `ConvertERC20` functionalities use the owner field to check
-whether the token being used is a native Coin or a native ERC20.
-The field is based on the token registration proposal type (`RegisterCoinProposal` = 1, `RegisterERC20Proposal` = 2).
-
-The `Owner` enumerates the ownership of a ERC20 contract.
-
-```go
-type Owner int32
-
-const (
-	// OWNER_UNSPECIFIED defines an invalid/undefined owner.
-	OWNER_UNSPECIFIED Owner = 0
-	// OWNER_MODULE erc20 is owned by the erc20 module account.
-	OWNER_MODULE Owner = 1
-	// EXTERNAL erc20 is owned by an external account.
-	OWNER_EXTERNAL Owner = 2
-)
-```
-
-The `Owner` can be checked with the following helper functions:
-
-```go
-// IsNativeCoin returns true if the owner of the ERC20 contract is the
-// erc20 module account
-func (tp TokenPair) IsNativeCoin() bool {
-	return tp.ContractOwner == OWNER_MODULE
+```protobuf
+enum Owner {
+  OWNER_UNSPECIFIED = 0; // invalid
+  OWNER_MODULE = 1;      // native coin, ERC-20 precompile
+  OWNER_EXTERNAL = 2;    // external ERC-20 contract
 }
 
-// IsNativeERC20 returns true if the owner of the ERC20 contract not the
-// erc20 module account
-func (tp TokenPair) IsNativeERC20() bool {
-	return tp.ContractOwner == OWNER_EXTERNAL
+message TokenPair {
+  string erc20_address = 1;
+  string denom = 2;
+  bool enabled = 3;
+  Owner contract_owner = 4;
 }
 ```
-
-#### Token Pair by ERC20 and by Denom
-
-`TokenPairByERC20` and `TokenPairByDenom` are additional state objects for querying a token pair id.
 
 ### Genesis State
 
-The `x/erc20` module's `GenesisState` defines the state necessary
-for initializing the chain from a previous exported height.
-It contains the module parameters and the registered token pairs :
-
-```go
-// GenesisState defines the module's genesis state.
-type GenesisState struct {
-	// module parameters
-	Params Params `protobuf:"bytes,1,opt,name=params,proto3" json:"params"`
-	// registered token pairs
-	TokenPairs []TokenPair `protobuf:"bytes,2,rep,name=token_pairs,json=tokenPairs,proto3" json:"token_pairs"`
+```protobuf
+message GenesisState {
+  Params params = 1;
+  repeated TokenPair token_pairs = 2;
+  repeated Allowance allowances = 3;
+  repeated string native_precompiles = 4;
+  repeated string dynamic_precompiles = 5;
 }
 ```
+
+The mainnet genesis file has no token pairs; the SBD pair is added by `InitChainer` when the chain starts.
 
 ## State Transitions
 
-The erc20 modules allows for two types of registration state transitions.
-Depending on how token pairs are registered, with `RegisterCoinProposal` or `RegisterERC20Proposal`,
-there are four possible conversion state transitions.
+### Register an ERC-20
 
-### Token Pair Registration
+1. The signer submits `MsgRegisterERC20` with one or more contract addresses (any signer while
+   `permissionless_registration` is `true`, otherwise only the gov authority).
+2. The module checks that `enable_erc20` is on and that the contract isn't registered yet.
+3. It queries the contract's metadata, creates bank denom metadata, and stores an `OWNER_EXTERNAL` pair.
 
-Both the Cosmos coin and the ERC20 token registration allow for registering several token pairs with one proposal.
-For simplicity, the following description describes the registration of only one token pair per proposal.
+### Convert an ERC-20 to a coin
 
-#### 1. Register Coin
+1. The sender's tokens are transferred to the module address by calling the contract.
+2. The module checks the balance change and the logs.
+3. It mints the same amount of the bank coin to the receiver.
 
-A user registers a native Cosmos Coin.
-Once the proposal passes (i.e is approved by governance),
-the ERC20 module uses a factory pattern to deploy an ERC20 token contract representation of the Cosmos Coin.
-Note that the native Evmos coin cannot be registered,
-as any coin including "evm" in its denomination cannot be registered.
-Instead, the Evmos token can be converted by Nomand's wrapped Evmos (WEVMOS) contract.
+### Convert a coin back to an ERC-20
 
-1. User submits a `RegisterCoinProposal`
-2. Validators of the Evmos Hub vote on the proposal using `MsgVote` and proposal passes
-3. If Cosmos coin or IBC voucher exist on the bank module supply,
-   create the [ERC20 token contract](https://github.com/evmos/evmos/blob/main/contracts/ERC20MinterBurnerDecimals.sol)
-   on the EVM based on the ERC20Mintable
-   ([ERC20Mintable by openzeppelin](https://github.com/OpenZeppelin/openzeppelin-contracts/tree/master/contracts/token/ERC20))
-   interface
-    - Initial supply: 0
-    - Token details (Name, Symbol, Decimals, etc) are derived
-      from the bank module `Metadata` field on the proposal content.
-
-#### 2. Register ERC20
-
-A user registers a ERC20 token contract that is already deployed on the EVM module.
-Once the proposal passes (i.e. is approved by governance),
-the ERC20 module creates a Cosmos coin representation of the ERC20 token.
-
-1. User submits a `RegisterERC20Proposal`
-2. Validators of the EVMOS chain vote on the proposal using `MsgVote` and proposal passes
-3. If ERC-20 contract is deployed on the EVM module, create a bank coin `Metadata` from the ERC20 details.
-
-### Token Pair Conversion
-
-Conversion of a registered `TokenPair` can be done via:
-
-- Cosmos transaction (`ConvertCoin` and `ConvertERC20)`
-- Ethereum transaction (i.e sending a `MsgEthereumTx` that leverages the EVM hook)
-
-#### 1. Registered Coin
-
-:::tip
-👉 **Context:** A `TokenPair` has been created through a `RegisterCoinProposal` governance proposal.
-The proposal created an `ERC20` contract
-([ERC20Mintable by openzeppelin](https://github.com/OpenZeppelin/openzeppelin-contracts/tree/master/contracts/token/ERC20))
-of the ERC20 token representation of the Coin from the `ModuleAccount`,
-assigning it as the `owner` of the contract
-and thus granting it the permission to call the `mint()` and `burnFrom()` methods of the ERC20.
-:::
-
-##### Invariants
-
-- Only the `ModuleAccount` should have the Minter Role on the ERC20. Otherwise,
-  the user could unilaterally mint an infinite supply of the ERC20 token and
-  then convert them to the native Coin
-- The user and the `ModuleAccount` (owner) should be the only ones that have the
-  Burn Role for a Cosmos Coin
-- There shouldn't exist any native Cosmos Coin ERC20 Contract (eg Evmos, Atom,
-  Osmo ERC20 contracts) that is not owned by the governance
-- Token/Coin supply is maintained at all times:
-    - Total Coin supply = Coins + Escrowed Coins
-    - Total Token supply = Escrowed Coins = Minted Tokens
-
-##### 1.1 Coin to ERC20
-
-1. User submits `ConvertCoin` Tx
-2. Check if conversion is allowed for the pair, sender and recipient
-    - global parameter is enabled
-    - token pair is enabled
-    - sender tokens are not vesting (checked in the bank module)
-    - recipient address is not blacklisted
-3. If Coin is a native Cosmos Coin and Token Owner is `ModuleAccount`
-    1. Escrow Cosmos coin by sending them to the erc20 module account
-    2. Call `mint()` ERC20 tokens from the `ModuleAccount` address and send minted tokens to recipient address
-4. Check if token balance increased by amount
-
-##### 1.2 ERC20 to Coin
-
-1. User submits a `ConvertERC20` Tx
-2. Check if conversion is allowed for the pair, sender and recipient (see [1.1 Coin to ERC20](#11-coin-to-erc20))
-3. If token is a ERC20 and Token Owner is `ModuleAccount`
-    1. Call `burnCoins()` on ERC20 to burn ERC20 tokens from the user balance
-    2. Send Coins (previously escrowed, see [1.1 Coin to ERC20](#11-coin-to-erc20))
-       from module to the recipient address.
-4. Check if
-    - Coin balance increased by amount
-    - Token balance decreased by amount
-
-#### 2. Registered ERC20
-
-:::tip
-👉 **Context:** A `TokenPair` has been created through a `RegisterERC20Proposal` governance proposal.
-The `ModuleAccount` is not the owner of the contract, so it can't mint new tokens or burn on behalf of the user.
-The mechanism described below follows the same model as the ICS20 standard,
-by using escrow & mint / burn & unescrow logic.
-:::
-
-##### Invariants
-
-- ERC20 Token supply on the EVM runtime is maintained at all times:
-    - Escrowed ERC20 + Minted Cosmos Coin representation of ERC20 = Burned Cosmos Coin representation of ERC20 +
-      Unescrowed ERC20
-        - Convert 10 ERC20 → Coin, the total supply increases by 10. Mint on Cosmos side, no changes on EVM
-        - Convert 10 Coin → ERC20, the total supply decreases by 10. Burn on Cosmos side , no changes of supply on EVM
-    - Total ERC20 token supply = Non Escrowed Tokens + Escrowed Tokens (on Module account address)
-    - Total Coin supply for the native ERC20 = Escrowed ERC20 Tokens on module account  (i.e balance) = Minted Coins
-
-##### 2.1 ERC20 to Coin
-
-1. User submits a `ConvertERC20` Tx
-2. Check if conversion is allowed for the pair, sender and recipient (See [1.1 Coin to ERC20](#11-coin-to-erc20))
-3. If token is a ERC20 and Token Owner is **not** `ModuleAccount`
-    1. Escrow ERC20 token by sending them to the erc20 module account
-    2. Mint Cosmos coins of the corresponding token pair denomination and send coins to the recipient address
-4. Check if
-    - Coin balance increased by amount
-    - Token balance decreased by amount
-5. Fail if unexpected `Approval` event found in logs to prevent malicious contract behaviour
-
-##### 2.2 Coin to ERC20
-
-1. User submits `ConvertCoin` Tx
-2. Check if conversion is allowed for the pair, sender and recipient
-3. If coin is a native Cosmos coin and Token Owner is **not** `ModuleAccount`
-    1. Escrow Cosmos Coins by sending them to the erc20 module account
-    2. Unlock escrowed ERC20 from the module address by sending it to the recipient
-    3. Burn escrowed Cosmos coins
-4. Check if token balance increased by amount
-5. Fail if unexpected `Approval` event found in logs to prevent malicious contract behaviour
+1. The coins are moved to the module account.
+2. The module transfers the escrowed tokens to the receiver and checks the balance change.
+3. It burns the coins.
 
 ## Transactions
 
-This section defines the `sdk.Msg` concrete types that result in the state transitions defined on the previous section.
+### `MsgConvertERC20`
 
-### `RegisterCoinProposal`
-
-A gov `Content` type to register a token pair from a Cosmos Coin.
-Governance users vote on this proposal
-and it automatically executes the custom handler for `RegisterCoinProposal` when the vote passes.
-
-```go
-type RegisterCoinProposal struct {
-	// title of the proposal
-	Title string `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
-	// proposal description
-	Description string `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
-	// metadata slice of the native Cosmos coins
-	Metadata []types.Metadata `protobuf:"bytes,3,rep,name=metadata,proto3" json:"metadata"`
+```protobuf
+message MsgConvertERC20 {
+  string contract_address = 1; // registered ERC-20 contract
+  string amount = 2;           // amount of tokens
+  string receiver = 3;         // bech32 address that receives the coins
+  string sender = 4;           // hex address that owns the tokens
 }
 ```
-
-The proposal content stateless validation fails if:
-
-- Title is invalid (length or char)
-- Description is invalid (length or char)
-- Metadata is invalid
-    - Name and Symbol are not blank
-    - Base and Display denominations are valid coin denominations
-    - Base and Display denominations are present in the DenomUnit slice
-    - Base denomination has exponent 0
-    - Denomination units are sorted in ascending order
-    - Denomination units not duplicated
-
-### `RegisterERC20Proposal`
-
-A gov `Content` type to register a token pair from an ERC20 Token.
-Governance users vote on this proposal
-and it automatically executes the custom handler for `RegisterERC20Proposal` when the vote passes.
-
-```go
-type RegisterERC20Proposal struct {
-	// title of the proposal
-	Title string `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
-	// proposal description
-	Description string `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
-	// contract addresses of ERC20 tokens
-	Erc20Addresses []string `protobuf:"bytes,3,rep,name=erc20addresses,proto3" json:"erc20addresses,omitempty"`
-}
-```
-
-The proposal Content stateless validation fails if:
-
-- Title is invalid (length or char)
-- Description is invalid (length or char)
-- ERC20Addresses is invalid
 
 ### `MsgConvertCoin`
 
-A user broadcasts a `MsgConvertCoin` message to convert a Cosmos Coin to a ERC20 token.
-
-```go
-type MsgConvertCoin struct {
-	// Cosmos coin which denomination is registered on erc20 bridge.
-	// The coin amount defines the total ERC20 tokens to convert.
-	Coin types.Coin `protobuf:"bytes,1,opt,name=coin,proto3" json:"coin"`
-	// recipient hex address to receive ERC20 token
-	Receiver string `protobuf:"bytes,2,opt,name=receiver,proto3" json:"receiver,omitempty"`
-	// cosmos bech32 address from the owner of the given ERC20 tokens
-	Sender string `protobuf:"bytes,3,opt,name=sender,proto3" json:"sender,omitempty"`
+```protobuf
+message MsgConvertCoin {
+  cosmos.base.v1beta1.Coin coin = 1; // coin whose denom is in a token pair
+  string receiver = 2;               // hex address that receives the tokens
+  string sender = 3;                 // bech32 owner of the coins
 }
 ```
 
-Message stateless validation fails if:
+Both fail if `enable_erc20` is off, the pair is disabled, or the pair is a native coin.
 
-- Coin is invalid (invalid denom or non-positive amount)
-- Receiver hex address is invalid
-- Sender bech32 address is invalid
+### `MsgRegisterERC20`
 
-### `MsgConvertERC20`
-
-A user broadcasts a `MsgConvertERC20` message to convert a ERC20 token to a native Cosmos coin.
-
-```go
-type MsgConvertERC20 struct {
-	// ERC20 token contract address registered on erc20 bridge
-	ContractAddress string `protobuf:"bytes,1,opt,name=contract_address,json=contractAddress,proto3" json:"contract_address,omitempty"`
-	// amount of ERC20 tokens to mint
-	Amount github_com_cosmos_cosmos_sdk_types.Int `protobuf:"bytes,2,opt,name=amount,proto3,customtype=github.com/cosmos/cosmos-sdk/types.Int" json:"amount"`
-	// bech32 address to receive SDK coins.
-	Receiver string `protobuf:"bytes,3,opt,name=receiver,proto3" json:"receiver,omitempty"`
-	// sender hex address from the owner of the given ERC20 tokens
-	Sender string `protobuf:"bytes,4,opt,name=sender,proto3" json:"sender,omitempty"`
+```protobuf
+message MsgRegisterERC20 {
+  string signer = 1;
+  repeated string erc20addresses = 2;
 }
 ```
 
-Message stateless validation fails if:
+### `MsgToggleConversion` (governance)
 
-- Contract address is invalid
-- Amount is not positive
-- Receiver bech32 address is invalid
-- Sender hex address is invalid
+Enables or disables a pair, identified by its contract address or denomination. Signed by the gov module account,
+so it is sent in a governance proposal.
 
-### `ToggleTokenConversionProposal`
+### `MsgUpdateParams` (governance)
 
-A gov Content type to toggle the internal conversion of a token pair.
-
-```go
-type ToggleTokenConversionProposal struct {
-	// title of the proposal
-	Title string `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
-	// proposal description
-	Description string `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
-	// token identifier can be either the hex contract address of the ERC20 or the
-	// Cosmos base denomination
-	Token string `protobuf:"bytes,3,opt,name=token,proto3" json:"token,omitempty"`
-}
-```
-
-## Hooks
-
-The erc20 module implements transaction hooks from the EVM in order to trigger token pair conversion.
-
-### EVM Hooks
-
-The EVM hooks allows users to convert ERC20s to Cosmos Coins
-by sending an Ethereum tx transfer to the module account address.
-This enables native conversion of tokens via Metamask and EVM-enabled wallets for both token pairs
-that have been registered through a native Cosmos coin or an ERC20 token.
-Note that additional coin/token balance checks for sender and receiver to prevent malicious contract behaviour
-(as performed in the [`ConvertERC20` msg](#state-transitions)) cannot be done here,
-as the balance prior to the transaction is not available in the hook.
-
-#### Registered Coin: ERC20 to Coin
-
-1. User transfers ERC20 tokens to the `ModuleAccount` address to escrow them
-2. Check if the ERC20 Token that was transferred from the sender is a native ERC20
-   or a native Cosmos Coin by looking at the
-   [Ethereum event logs](https://medium.com/mycrypto/understanding-event-logs-on-the-ethereum-blockchain-f4ae7ba50378#:~:text=A%20log%20record%20can%20be,or%20a%20change%20of%20ownership.&text=Each%20log%20record%20consists%20of,going%20on%20in%20an%20event)
-3. If the token contract address corresponds to the ERC20 representation of a native Cosmos Coin
-    1. Call `burn()` ERC20 method from the  `ModuleAccount`.
-       Note that this is the same as 1.2, but since the tokens are already on the ModuleAccount balance,
-       we burn the tokens from the module address instead of calling `burnFrom()`.
-       Also note that we don't need to mint
-       because [1.1 coin to erc20](#state-transitions) escrows the coin
-    2. Transfer Cosmos Coin to the bech32 account address of the sender hex address
-
-#### Registered ERC20: ERC20 to Coin
-
-1. User transfers coins to the`ModuleAccount` to escrow them
-2. Check if the ERC20 Token that was transferred is a native ERC20 or a native cosmos coin
-3. If the token contract address is a native ERC20 token
-    1. Mint Cosmos Coin
-    2. Transfer Cosmos Coin to the bech32 account address of the sender hex
+Replaces the module parameters. Signed by the gov module account.
 
 ## Events
 
-The `x/erc20` module emits the following events:
-
-### Register Coin Proposal
-
-| Type            | Attribute Key   | Attribute Value   |
-| --------------- | --------------- | ----------------- |
-| `register_coin` | `"cosmos_coin"` | `{denom}`         |
-| `register_coin` | `"erc20_token"` | `{erc20_address}` |
-
-### Register ERC20 Proposal
-
-| Type             | Attribute Key   | Attribute Value   |
-| ---------------- | --------------- | ----------------- |
-| `register_erc20` | `"cosmos_coin"` | `{denom}`         |
-| `register_erc20` | `"erc20_token"` | `{erc20_address}` |
-
-### Toggle Token Conversion
-
-| Type                      | Attribute Key   | Attribute Value   |
-| ------------------------- | --------------- | ----------------- |
-| `toggle_token_conversion` | `"erc20_token"` | `{erc20_address}` |
-| `toggle_token_conversion` | `"cosmos_coin"` | `{denom}`         |
-
-### Convert Coin
-
-| Type           | Attribute Key   | Attribute Value              |
-| -------------- | --------------- | ---------------------------- |
-| `convert_coin` | `"sender"`      | `{msg.Sender}`               |
-| `convert_coin` | `"receiver"`    | `{msg.Receiver}`             |
-| `convert_coin` | `"amount"`      | `{msg.Coin.Amount.String()}` |
-| `convert_coin` | `"cosmos_coin"` | `{denom}`                    |
-| `convert_coin` | `"erc20_token"` | `{erc20_address}`            |
-
-### Convert ERC20
-
-| Type            | Attribute Key   | Attribute Value         |
-| --------------- | --------------- | ----------------------- |
-| `convert_erc20` | `"sender"`      | `{msg.Sender}`          |
-| `convert_erc20` | `"receiver"`    | `{msg.Receiver}`        |
-| `convert_erc20` | `"amount"`      | `{msg.Amount.String()}` |
-| `convert_erc20` | `"cosmos_coin"` | `{denom}`               |
-| `convert_erc20` | `"erc20_token"` | `{msg.ContractAddress}` |
+| Type | Attribute Key | Attribute Value |
+| --- | --- | --- |
+| `register_erc20` | `cosmos_coin` | `{denom}` |
+| `register_erc20` | `erc20_token` | `{erc20Address}` |
+| `register_erc20_extension` | `source_channel`, `erc20_token`, `cosmos_coin` | IBC auto-registration |
+| `toggle_token_conversion` | `cosmos_coin`, `erc20_token` | Pair toggled |
+| `convert_erc20` | `sender`, `receiver`, `amount`, `cosmos_coin`, `erc20_token` | Conversion |
+| `failed_convert_erc20` | | A conversion that failed during IBC processing |
 
 ## Parameters
 
-The erc20 module contains the following parameters:
+| Key | Type | Mainnet value | Description |
+| --- | --- | --- | --- |
+| `enable_erc20` | bool | `true` | Turns token pair registration and conversion on or off |
+| `permissionless_registration` | bool | `true` | Lets any account register an ERC-20 contract |
 
-| Key             | Type | Default Value |
-| --------------- | ---- | ------------- |
-| `EnableErc20`   | bool | `true`        |
-| `EnableEVMHook` | bool | `true`        |
-
-### Enable ERC20
-
-The `EnableErc20` parameter toggles all state transitions in the module.
-When the parameter is disabled, it will prevent all token pair registration and conversion functionality.
-
-### Enable EVM Hook
-
-The `EnableEVMHook` parameter enables the EVM hook to convert an ERC20 token
-to a Cosmos Coin by transferring the Tokens through a `MsgEthereumTx`  to the `ModuleAddress` Ethereum address.
+Live values: `steemvmd q erc20 params` or
+[`https://api.steemvmscan.com/cosmos/evm/erc20/v1/params`](https://api.steemvmscan.com/cosmos/evm/erc20/v1/params).
 
 ## Clients
 
 ### CLI
 
-Find below a list of  `evmosd` commands added with the  `x/erc20` module.
-You can obtain the full list by using the `evmosd -h` command.
-A CLI command can look like this:
-
-```bash
-evmosd query erc20 params
-```
-
 #### Queries
 
-| Command         | Subcommand    | Description                    |
-| --------------- | ------------- | ------------------------------ |
-| `query` `erc20` | `params`      | Get erc20 params               |
-| `query` `erc20` | `token-pair`  | Get registered token pair      |
-| `query` `erc20` | `token-pairs` | Get all registered token pairs |
+| Command | Description |
+| --- | --- |
+| `steemvmd q erc20 token-pairs` | All registered token pairs |
+| `steemvmd q erc20 token-pair TOKEN` | One pair, by contract address or denom |
+| `steemvmd q erc20 params` | Module parameters |
+
+```bash
+steemvmd q erc20 token-pair asbd
+```
 
 #### Transactions
 
-| Command      | Subcommand      | Description                    |
-| ------------ | --------------- | ------------------------------ |
-| `tx` `erc20` | `convert-coin`  | Convert a Cosmos Coin to ERC20 |
-| `tx` `erc20` | `convert-erc20` | Convert a ERC20 to Cosmos Coin |
+| Command | Description |
+| --- | --- |
+| `steemvmd tx erc20 register-erc20 [CONTRACT_ADDRESS...]` | Register one or more ERC-20 contracts |
+| `steemvmd tx erc20 convert-erc20 CONTRACT_ADDRESS AMOUNT [RECEIVER]` | ERC-20 → coin. Receiver defaults to the sender |
+| `steemvmd tx erc20 convert-coin COIN [RECEIVER_HEX]` | Coin → ERC-20. Receiver defaults to the sender |
 
-#### Proposals
+Toggling a pair and changing parameters have no direct commands: submit the message in a governance proposal.
 
-The `tx gov submit-legacy-proposal` commands allow users to query create a proposal using the governance module CLI:
+### gRPC and REST
 
-**`register-coin`**
-
-Allows users to submit a `RegisterCoinProposal`.
-Submit a proposal to register a Cosmos coin to the erc20 along with an initial deposit.
-Upon passing, the proposal details must be supplied via a JSON file.
-
-```bash
-evmosd tx gov submit-legacy-proposal register-coin METADATA_FILE [flags]
-```
-
-Where METADATA_FILE contains (example):
-
-```json
-{
-  "metadata": [
-    {
-			"description": "The native staking and governance token of the Osmosis chain",
-			"denom_units": [
-				{
-						"denom": "ibc/<HASH>",
-						"exponent": 0,
-						"aliases": ["ibcuosmo"]
-				},
-				{
-						"denom": "OSMO",
-						"exponent": 6
-				}
-			],
-			"base": "ibc/<HASH>",
-			"display": "OSMO",
-			"name": "Osmo",
-			"symbol": "OSMO"
-		}
-	]
-}
-```
-
-**`register-erc20`**
-
-Allows users to submit a `RegisterERC20Proposal`.
-Submit a proposal to register ERC20 tokens along with an initial deposit.
-To register multiple tokens in one proposal pass them after each other e.g.
-`register-erc20 <contract-address1> <contract-address2>`.
-
-```bash
-evmosd tx gov submit-legacy-proposal register-erc20 ERC20_ADDRESS... [flags]
-```
-
-**`toggle-token-conversion`**
-
-Allows users to submit a `ToggleTokenConversionProposal`.
-
-```bash
-evmosd tx gov submit-legacy-proposal toggle-token-conversion TOKEN [flags]
-```
-
-**Update Params**
-
-Allows users to submit a `MsgUpdateParams` with the desired changes on the `x/erc20` module parameters.
-To do this, you will have to provide a JSON file with the correspondiong message in the `submit-proposal` command.
-
-For more information on how to draft a proposal, refer to the [Drafting a proposal section](../evmos-cli/proposal-draft.md).
-
-```bash
-evmosd tx gov submit-proposal proposal.json [flags]
-```
-
-### gRPC
-
-#### Queries
-
-| Verb   | Method                            | Description                    |
-| ------ | --------------------------------- | ------------------------------ |
-| `gRPC` | `evmos.erc20.v1.Query/Params`     | Get erc20 params               |
-| `gRPC` | `evmos.erc20.v1.Query/TokenPair`  | Get registered token pair      |
-| `gRPC` | `evmos.erc20.v1.Query/TokenPairs` | Get all registered token pairs |
-| `GET`  | `/evmos/erc20/v1/params`          | Get erc20 params               |
-| `GET`  | `/evmos/erc20/v1/token_pair`      | Get registered token pair      |
-| `GET`  | `/evmos/erc20/v1/token_pairs`     | Get all registered token pairs |
-
-#### Transactions
-
-| Verb   | Method                             | Description                    |
-| ------ | ---------------------------------- | ------------------------------ |
-| `gRPC` | `evmos.erc20.v1.Msg/ConvertCoin`   | Convert a Cosmos Coin to ERC20 |
-| `gRPC` | `evmos.erc20.v1.Msg/ConvertERC20`  | Convert a ERC20 to Cosmos Coin |
-| `GET`  | `/evmos/erc20/v1/tx/convert_coin`  | Convert a Cosmos Coin to ERC20 |
-| `GET`  | `/evmos/erc20/v1/tx/convert_erc20` | Convert a ERC20 to Cosmos Coin |
+| Query | REST endpoint |
+| --- | --- |
+| `cosmos.evm.erc20.v1.Query/TokenPairs` | `/cosmos/evm/erc20/v1/token_pairs` |
+| `cosmos.evm.erc20.v1.Query/TokenPair` | `/cosmos/evm/erc20/v1/token_pairs/{token}` |
+| `cosmos.evm.erc20.v1.Query/Params` | `/cosmos/evm/erc20/v1/params` |

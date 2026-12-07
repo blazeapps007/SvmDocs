@@ -4,35 +4,36 @@ sidebar_position: 2
 
 # Hard Fork Upgrades
 
-One of the significant limitations of the normal upgrade procedure
-[via governance](./../../validate/upgrades#governance-proposal) is that it requires waiting for the
-entire duration of the voting period. This duration makes it unsuitable for
-automated upgrades that involve patches for security vulnerabilities or other
-critical components.
+One of the limitations of the normal upgrade procedure
+[via governance](./index.md#governance-proposal) is that it requires waiting for the
+entire duration of the voting period. Some chains therefore ship "hard fork" logic: a patch release that schedules an
+upgrade at a predefined block height in code, without a governance proposal.
 
-A faster alternative to using governance is to create a Hard Fork procedure.
-This procedure [automatically](./automated-upgrades) applies the changes from an upgrade plan, allowing
-them to be executed at a given block height without the need of having to create
-a governance proposal.
+**SteemVM has no such mechanism.** No release contains code that schedules an upgrade by itself, and every upgrade so
+far has gone through a governance software upgrade proposal (see [List of Upgrades](./list-of-upgrades)).
 
-The high-level strategy for coordinating an upgrade is as follows:
+## Faster options on SteemVM
 
-1. The vulnerability is fixed on a private branch that contains breaking
-   changes.
-2. A new patch release (e.g. `v8.0.0` -> `v8.0.1`) needs to be created that
-   contains a hard fork logic and performs an upgrade to the next breaking
-   version (e.g. `v9.0.0`) at a predefined block height.
-3. Validators upgrade their nodes to the patch release (e.g. `v8.0.1`). In order to perform the
-   hard fork successfully, it’s important that enough validators upgrade to the
-   patch release so that they make up at least 2/3 of the total validator voting
-   power.
-4. One hour before the upgrade time (corresponding to the upgrade block height),
-   the new major release (e.g. `v9.0.0`) including the vulnerability fix is
-   published.
+When a fix can't wait for a full voting period, these are the options:
+
+- **Expedited proposal.** A governance proposal can be submitted as expedited: its voting period is 1 day instead of
+  2, it needs a 50 STEEM deposit instead of 10, and it passes with 66.7% of the votes instead of 50%. If an expedited
+  proposal doesn't reach its threshold, it falls back to a regular proposal.
+- **Stage early.** Validators can stage a release as soon as it is published, before its proposal passes:
+  `./update.sh --stage vX.Y.Z`. cosmovisor uses it only if a plan with exactly that name reaches its height, so the
+  upgrade itself happens at the height with no one needing to act.
+- **Coordinated halt.** In an emergency, validators can agree off-chain on a halt height and set `halt-height` in
+  `app.toml`. Every node stops after committing that block; validators then switch binaries and restart together.
+  Once validators holding more than 2/3 of the voting power are back, the chain continues. This needs every
+  validator to act, so it is a last resort.
 
 :::info
-**Important**: The release needs to be created with 1hr anticipation because the
-release binaries take ~30min to be created and validators need a buffer time to
-download them and update their
-[cosmovisor](./automated-upgrades#using-cosmovisor) settings.
+**Important**: Whatever the route, a state-machine breaking release must be switched to by validators holding more
+than 2/3 of the voting power at the same height, or the chain halts until they do. Announce a release early, publish
+its images (`steemblazer/steemvmd:<version>` and the three oracle images) before the height, and give validators time
+to stage it.
 :::
+
+SteemVM's v0.0.9 release also tests a different kind of emergency tool: reversing specific EVM transactions by
+validator consensus inside an upgrade, without halting the chain. See
+[Incident Response](./../../protocol/security/incident-response).

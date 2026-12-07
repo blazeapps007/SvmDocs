@@ -14,7 +14,7 @@ function defineSection(section, options = {}) {
       id: section,
       sidebarPath: require.resolve('./sidebars.js'),
       breadcrumbs: true,
-      editUrl: 'https://github.com/evmos/docs/tree/main/',
+      editUrl: 'https://github.com/blazeapps007/docs/tree/main/',
       ...options,
     }),
   ];
@@ -28,19 +28,19 @@ const SECTIONS = [
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
-  title: 'Evmos Docs',
-  tagline: 'Develop on Evmos',
-  url: 'https://docs.evmos.org',
+  title: 'SteemVM Docs',
+  tagline: 'Build on the Steem Virtual Machine',
+  url: 'https://blazeapps007.github.io',
   baseUrl: '/',
   onBrokenLinks: 'warn',
   onBrokenMarkdownLinks: 'warn',
-  favicon: 'img/favicon.ico',
+  favicon: 'img/steemvm.png',
   trailingSlash: false,
 
   // GitHub pages deployment config.
   // If you aren't using GitHub pages, you don't need these.
-  organizationName: 'evmos', // Usually your GitHub org/user name.
-  projectName: 'Docs', // Usually your repo name.
+  organizationName: 'blazeapps007', // Usually your GitHub org/user name.
+  projectName: 'docs', // Usually your repo name.
 
   // Even if you don't use internalization, you can use this field to set useful
   // metadata like html lang. For example, if your site is Chinese, you may want
@@ -52,26 +52,29 @@ const config = {
 
   customFields: {
     project: {
-      name: "Evmos",
-      denom: "Evmos",
-      ticker: "EVMOS",
-      binary: "evmosd",
-      testnet_denom: "tEvmos",
-      testnet_ticker: "tEVMOS",
-      rpc_url: "https://evmos.lava.build",
-      rpc_url_testnet: "https://evmos-testnet.lava.build",
+      name: "SteemVM",
+      denom: "STEEM",
+      ticker: "STEEM",
+      base_denom: "asteem",
+      sbd_denom: "asbd",
+      binary: "steemvmd",
+      chain_id: "81630",
+      chain_id_hex: "0x13ede",
+      cosmos_chain_id: "SteemVM-Manaslu-81630",
+      bech32_prefix: "steem",
+      rpc_url: "https://evm.steemvmscan.com",
+      cosmos_rpc_url: "https://rpc.steemvmscan.com",
+      rest_url: "https://api.steemvmscan.com",
       rpc_url_local: "http://localhost:8545/",
-      chain_id: "9001",
-      testnet_chain_id: "9000",
-      latest_version: "v16.0.2",
-      mainnet_version: "v16.0.0",
-      testnet_version: "v16.0.0-rc5",
-      version_number: "2",
-      testnet_version_number: "4",
-      testnet_evm_explorer_url: "https://testnet.escan.live",
-      evm_explorer_url: "https://escan.live",
-      testnet_cosmos_explorer_url: "https://testnet.mintscan.io/evmos-testnet",
-      cosmos_explorer_url: "https://www.mintscan.io/evmos",
+      latest_version: "v0.0.9",
+      mainnet_version: "v0.0.8",
+      cosmos_evm_version: "v0.7.5",
+      evm_explorer_url: "https://evmscan.steemvmscan.com",
+      cosmos_explorer_url: "https://steemvmscan.com",
+      app_url: "https://svmapp.com",
+      github_url: "https://github.com/blazeapps007/SteemVirtualMachine-EVM",
+      gateway_account: "svm.bank",
+      docker_image: "steemblazer/steemvmd",
     },
   },
 
@@ -93,10 +96,6 @@ const config = {
         blog: false,
         theme: {
           customCss: require.resolve('./src/css/custom.css'),
-        },
-        gtag: {
-          trackingID: 'G-3JSJBBPS3L',
-          anonymizeIP: false,
         },
       }),
     ],
@@ -130,11 +129,11 @@ const config = {
     /** @type {import('@docusaurus/preset-classic').ThemeConfig} */
     ({
       navbar: {
-        title: 'Evmos Docs',
+        title: 'SteemVM Docs',
         logo: {
           href: '/',
-          alt: 'Evmos Logo',
-          src: 'img/evmos.svg',
+          alt: 'SteemVM Logo',
+          src: 'img/steemvm.svg',
         },
         items: [
           {
@@ -165,10 +164,10 @@ const config = {
           {
             position: 'right',
             label: 'App',
-            to: 'https://app.evmos.org',
+            to: 'https://svmapp.com',
           },
           {
-            href: 'https://github.com/evmos/evmos',
+            href: 'https://github.com/blazeapps007/SteemVirtualMachine-EVM',
             className: 'pseudo-icon github-icon',
             position: 'right',
           },
@@ -185,8 +184,8 @@ const config = {
                 to: '/develop/smart-contracts',
               },
               {
-                label: 'Contribute to Evmos',
-                to: 'https://academy.evmos.org/',
+                label: 'Run a Node',
+                to: '/protocol/steemvmd-cli',
               },
               {
                 label: 'Become a Validator',
@@ -195,19 +194,19 @@ const config = {
             ],
           },
           {
-            title: 'Community',
+            title: 'Network',
             items: [
               {
-                label: 'Telegram',
-                href: 'https://t.me/EvmosOrg',
+                label: 'SvmApp',
+                href: 'https://svmapp.com',
               },
               {
-                label: 'Discord',
-                href: 'https://discord.gg/evmos',
+                label: 'Explorer',
+                href: 'https://steemvmscan.com',
               },
               {
-                label: 'Twitter',
-                href: 'https://twitter.com/EvmosOrg',
+                label: 'EVM Explorer',
+                href: 'https://evmscan.steemvmscan.com',
               },
             ],
           },
@@ -215,17 +214,17 @@ const config = {
             title: 'More',
             items: [
               {
-                label: 'Blog',
-                to: 'https://medium.com/evmos',
+                label: 'svm.bank on Steem',
+                href: 'https://steemitwallet.com/@svm.bank',
               },
               {
-                label: 'Evmos GitHub',
-                href: 'https://github.com/evmos',
+                label: 'SteemVM GitHub',
+                href: 'https://github.com/blazeapps007/SteemVirtualMachine-EVM',
               },
             ],
           },
         ],
-        copyright: `Built with ❤️ by the Evmos Core Development Team. © ${new Date().getFullYear()} All rights reserved.`,
+        copyright: `SteemVM documentation, adapted from the Evmos docs (LGPL-3.0). © ${new Date().getFullYear()} SteemVM contributors.`,
       },
       prism: {
         theme: lightCodeTheme,
@@ -233,34 +232,22 @@ const config = {
       },
       metadata: [
         {
-          name: "Evmos Docs", 
-          content: "Official Evmos Docs. Come discover why we are the the home for native, cross-chain applications."
+          name: "SteemVM Docs",
+          content: "Official SteemVM docs: the EVM-compatible Cosmos chain for the Steem blockchain's STEEM token."
         },
         {
           name: "author",
-          content: "The Evmos Core Team @evmosOrg"
+          content: "SteemVM contributors"
         },
         {
           name: "keywords",
-          content: "EMM, cross-chain, Cosmos SDK, IBC, fast-finality, native, cross-chain applications, EVM on Cosmos"
+          content: "SteemVM, Steem, STEEM, SBD, EVM, Cosmos SDK, cosmos/evm, bridge, MetaMask, smart contracts"
         },
         {
           name: "viewport",
           content: "width=device-width, initial-scale=1.0"
         }
       ],
-      algolia: {
-        // The application ID provided by Algolia
-        appId: 'DPTADG0ME1',
-  
-        // Public API key: it is safe to commit it
-        apiKey: 'fbbcf85b58f500e5e4d301f9730f3526',
-  
-        indexName: 'evmosdocs',
-  
-        contextualSearch: true,
-        searchParameters: {},
-      },
     }),
 };
 

@@ -3,452 +3,177 @@ sidebar_position: 4
 ---
 # State Sync
 
-Learn about Tendermint Core state sync and support offered by the Cosmos SDK.
+Learn about CometBFT state sync, how SteemVM nodes serve snapshots, and how to sync a node with it.
 
 :::tip
 **Note**: Only curious about how to sync a node with the network? Skip to [this section](#state-syncing-a-node).
 :::
 
-## Tendermint Core State Sync
+## CometBFT State Sync
 
 State sync allows a new node to join a network by fetching a snapshot of the network state at a recent height,
-instead of fetching and replaying all historical blocks.
-Since application state is smaller than the combination of all blocks,
-and restoring state is faster than replaying blocks, this reduces the time to sync with the network from days to minutes.
+instead of fetching and replaying all historical blocks. Since application state is smaller than the combination of
+all blocks, and restoring state is faster than replaying blocks, this reduces the time to sync with the network from
+hours or days to minutes.
 
-This section of the document provides a brief overview of the Tendermint state sync protocol, and how to sync a node.
-For more details, refer to the
-[ABCI Application Guide](https://docs.tendermint.com/master/spec/abci/apps.html#state-sync)
-and the [ABCI Reference Documentation](https://docs.tendermint.com/master/spec/abci/abci.html).
+When CometBFT starts with an empty state (`LastBlockHeight == 0`) and state sync enabled, it discovers snapshots
+offered by its peers over p2p, offers them to the application, fetches the chunks of an accepted snapshot from the
+peers that have it, and applies them. CometBFT then uses **light client verification** against a trusted height and
+hash to check that the restored application's app hash matches the chain. After that it switches to block sync for
+the remaining blocks and joins consensus.
 
-### State Sync Snapshots
+The trusted hash must be obtained from a trusted source, but the RPC servers used for light client verification do
+not need to be trusted: the app hash and height anchored by your trusted hash are the only pieces of information
+that are trusted when restoring snapshots.
 
-A guiding principle when designing Tendermint state sync was to give applications as much flexibility as possible.
-Therefore, Tendermint does not care what snapshots contain, how they are taken, or how they are restored.
-It is only concerned with discovering existing snapshots in the network, fetching them,
-and passing them to applications via ABCI.
-Tendermint uses light client verification to check the final app hash of a restored
-application against the chain app hash, but any further verification must be done by the application itself during restoration.
+Note that state synced nodes have a truncated block history starting at the height of the restored snapshot. Networks
+need a few nodes that keep the complete block history, for auditability and backup.
 
-Snapshots consist of binary chunks in an arbitrary format.
-Chunks cannot be larger than 16 MB, but otherwise there are no restrictions.
-[Snapshot metadata](https://docs.tendermint.com/master/spec/abci/abci.html#snapshot),
-exchanged via ABCI and P2P, contains the following fields:
+For more details, see the [CometBFT documentation](https://docs.cometbft.com/) on state sync.
 
-- `height` (`uint64`): height at which the snapshot was taken
-- `format` (`uint32`): arbitrary application-specific format identifier (eg. version)
-- `chunks` (`uint32`): number of binary chunks in the snapshot
-- `hash` (`bytes`): arbitrary snapshot hash for comparing snapshots across nodes
-- `metadata` (`bytes`): arbitrary binary snapshot metadata for use by applications
+## Cosmos SDK Snapshots
 
-The `format` field allows applications to change their snapshot format in a backwards-compatible manner,
-by providing snapshots in multiple formats, and choosing which formats to accept during restoration.
-This is useful when, for example, changing serialization or compression formats: as nodes may be able to provide
-snapshots to peers running older verions, or make use of old snapshots when starting up with a newer version.
+The Cosmos SDK implements the application side of state sync: at a configurable interval it exports the
+application's state stores at that height, compresses them and saves them as a snapshot in the node's
+`data/snapshots` directory. Peers fetch these snapshots over p2p when they state-sync.
 
-The `hash` field contains an arbitrary snapshot hash. Snapshots that have identical `metadata` fields (including `hash`)
-across nodes are considered identical, and `chunks` will be fetched from any of these nodes.
-The `hash` cannot be trusted, and is not verified by Tendermint itself,
-which guards against inadvertent nondeterminism in snapshot generation.
-The `hash` may be verified by the application instead.
+SteemVM's shipped `app.toml` makes every node take a snapshot every 1000 blocks and keep the last 2:
 
-The `metadata` field can contain any arbitrary metadata needed by the application.
-For example, the application may want to include chunk checksums to discard damaged `chunks`,
-or [Merkle proofs](https://ethereum.org/en/developers/tutorials/merkle-proofs-for-offline-data-integrity/)
-to verify each chunk individually against the chain app hash.
-In [Protobuf](https://developers.google.com/protocol-buffers/docs/overview)-encoded form,
-snapshot `metadata` messages cannot exceed 4 MB.
-
-### Taking, Serving Snapshots
-
-To enable state sync, some nodes in the network must take and serve snapshots. When a peer is attempting to state sync,
-an existing Tendermint node will call the following ABCI methods on the application to provide snapshot data to this peer:
-
-- [`ListSnapshots`](https://docs.tendermint.com/master/spec/abci/abci.html#listsnapshots):
-  returns a list of available snapshots, with metadata
-- [`LoadSnapshotChunk`](https://docs.tendermint.com/master/spec/abci/abci.html#loadsnapshotchunk): returns binary chunk data
-
-Snapshots should typically be generated at regular intervals rather than on-demand: this improves state sync performance,
-since snapshot generation can be slow, and avoids a denial-of-service vector where an adversary
-floods a node with such requests. Older snapshots can usually be removed, but it may be useful to keep at least
-the two most recent to avoid deleting the previous snapshot while a node is restoring it.
-
-It is entirely up to the application to decide how to take snapshots, but it should strive to satisfy the following guarantees:
-
-- **Asynchronous**: snapshotting should not halt block processing, and it should therefore happen asynchronously,
-  eg. in a separate thread
-- **Consistent**: snapshots should be taken at isolated heights, and should not be affected by concurrent writes,
-  eg. due to block processing in the main thread
-- **Deterministic**: snapshot `chunks` and `metadata` should be identical (at the byte level)
-  across all nodes for a given `height` and `format`, to ensure good availability of `chunks`
-
-As an example, this can be implemented as follows:
-
-1. Use a data store that supports transactions with snapshot isolation, such as RocksDB or BadgerDB.
-2. Start a read-only database transaction in the main thread after committing a block.
-3. Pass the database transaction handle into a newly spawned thread.
-4. Iterate over all data items in a deterministic order (eg. sorted by key)
-5. Serialize data items (eg. using [Protobuf](https://developers.google.com/protocol-buffers/docs/overview)),
-   and write them to a byte stream.
-6. Hash the byte stream, and split it into fixed-size chunks (eg. of 10 MB)
-7. Store the chunks in the file system as separate files.
-8. Write the snapshot metadata to a database or file, including the byte stream hash.
-9. Close the database transaction and exit the thread.
-
-Applications may want to take additional steps as well, such as compressing the data, checksumming chunks,
-generating proofs for incremental verification, and removing old snapshots.
-
-### Restoring Snapshots
-
-When Tendermint starts, it will check whether the local node has any state (ie. whether `LastBlockHeight == 0`),
-and if it doesn't, it will begin discovering snapshots via the P2P network.
-These snapshots will be provided to the local application via the following ABCI calls:
-
-- [`OfferSnapshot(snapshot, apphash)`](https://docs.tendermint.com/master/spec/abci/abci.html#offersnapshot):
-  offers a discovered snapshot to the application
-- [`ApplySnapshotChunk(index, chunk, sender)`](https://docs.tendermint.com/master/spec/abci/abci.html#applysnapshotchunk):
-  applies a snapshot chunk
-
-Discovered snapshots are offered to the application and it can respond by accepting the snapshot,
-rejecting it, rejecting the format, rejecting the senders, aborting state sync, and so on.
-
-Once a snapshot is accepted, Tendermint will fetch chunks from across available peers,
-and apply them sequentially to the application, which can choose to accept the chunk,
-refetch it, reject the snapshot, reject the sender, abort state sync, and so on.
-
-Once all chunks have been applied,
-Tendermint will call the [`Info` ABCI method](https://docs.tendermint.com/master/spec/abci/abci.html#info)
-on the application, and check that the app hash and height correspond to the trusted values from the chain.
-It will then switch to fast sync to fetch any remaining blocks (if enabled), before finally joining normal consensus operation.
-
-How snapshots are actually restored is entirely up to the application,
-but will generally be the inverse of how they are generated.
-Note, however, that Tendermint only verifies snapshots after all chunks have been restored,
-and does not reject any P2P peers on its own. As long as the trusted hash and application code are correct,
-it is not possible for an adversary to cause a state synced node to have incorrect state when joining consensus,
-but it is up to the application to counteract state sync denial-of-service
-(eg. by implementing incremental verification, rejecting invalid peers).
-
-Note that state synced nodes will have a truncated block history starting at the height of the restored snapshot,
-and there is currently no [backfill of all block data](https://github.com/tendermint/tendermint/issues/4629).
-Networks should consider broader implications of this, and may want to ensure at least a few archive nodes
-retain a complete block history, for both auditability and backup.
-
-## Cosmos SDK State Sync
-
-[Cosmos SDK](https://github.com/cosmos/cosmos-sdk) v0.40+ includes automatic support for state sync,
-so application developers only need to enable it to take advantage.
-They will not need to implement the state sync protocol described in the
-[above section on Tendermint](#tendermint-core-state-sync) themselves.
-
-### State Sync Snapshots
-
-Tendermint Core handles most of the grunt work of discovering, exchanging,
-and verifying state data for state sync, but the application must take snapshots of its state at regular intervals,
-and make these available to Tendermint via ABCI calls, and be able to restore these when syncing a new node.
-
-The Cosmos SDK stores application state in a data store called [IAVL](https://github.com/cosmos/iavl),
-and each module can set up its own IAVL stores. At regular height intervals (which are configurable),
-the Cosmos SDK will export the contents of each store at that height,
-[Protobuf](https://developers.google.com/protocol-buffers/docs/overview)-encode and compress it,
-and save it to a snapshot store in the local filesystem. Since IAVL keeps historical versions of data,
-these snapshots can be generated simultaneously with new blocks being executed.
-These snapshots will then be fetched by Tendermint via ABCI when a new node is state syncing.
-
-Note that only IAVL stores that are managed by the Cosmos SDK can be snapshotted.
-If the application stores additional data in external data stores,
-there is currently no mechanism to include these in state sync snapshots,
-so the application therefore cannot make use of automatic state sync via the SDK.
-However, it is free to implement the state sync protocol itself as described in the
-[ABCI Documentation](https://docs.tendermint.com/master/spec/abci/apps.html#state-sync).
-
-When a new node is state synced, Tendermint will fetch a snapshot from peers in the network
-and provide it to the local (empty) application, which will import it into its IAVL stores.
-Tendermint then verifies the application's app hash against the main blockchain using light client verification,
-and proceeds to execute blocks as usual.
-Note that a state synced node will only restore the application state for the height the snapshot was taken at,
-and will not contain historical data nor historical blocks.
-
-### Enabling State Sync Snapshots
-
-To enable state sync snapshots, an application using the CosmosSDK `BaseApp` needs to set up a snapshot store
-(with a database and filesystem directory) and configure the snapshotting interval
-and the number of historical snapshots to keep. A minimal exmaple of this follows:
-
-```bash
-snapshotDir := filepath.Join(
-  cast.ToString(appOpts.Get(flags.FlagHome)), "data", "snapshots")
-snapshotDB, err := sdk.NewLevelDB("metadata", snapshotDir)
-if err != nil {
-  panic(err)
-}
-snapshotStore, err := snapshots.NewStore(snapshotDB, snapshotDir)
-if err != nil {
-  panic(err)
-}
-app := baseapp.NewBaseApp(
-  "app", logger, db, txDecoder,
-  baseapp.SetSnapshotStore(snapshotStore),
-  baseapp.SetSnapshotInterval(cast.ToUint64(appOpts.Get(
-    server.FlagStateSyncSnapshotInterval))),
-  baseapp.SetSnapshotKeepRecent(cast.ToUint32(appOpts.Get(
-    server.FlagStateSyncSnapshotKeepRecent))),
-)
+```toml
+[state-sync]
+  # Serve state-sync snapshots so new validators can fast-bootstrap instead of
+  # replaying every block from genesis. A snapshot every 1000 blocks, keeping
+  # the last 2. Set 0 to disable serving on this node.
+  snapshot-interval = 1000
+  snapshot-keep-recent = 2
 ```
 
-When starting the application with the appropriate flags,
-(eg. `--state-sync.snapshot-interval 1000 --state-sync.snapshot-keep-recent 2`)
-it should generate snapshots and output log messages:
+When taking a snapshot, the node logs messages like:
 
 ```bash
 Creating state snapshot    module=main height=3000
-Completed state snapshot   module=main height=3000 format=1
+Completed state snapshot   module=main height=3000
 ```
 
-Note that the snapshot interval must currently be a multiple of the `pruning-keep-every` (defaults to 100),
-to prevent heights from being pruned while taking snapshots.
-It's also usually a good idea to keep at least 2 recent snapshots,
-such that the previous snapshot isn't removed while a node is attempting to state sync using it.
+State sync only works if some of your peers serve snapshots, so please keep this setting on. If your `app.toml`
+predates it, add the two lines and restart the node. The first snapshot appears at the next height that is a multiple
+of 1000.
 
 ## State Syncing a Node
 
-:::tip
-Looking for snapshots or archive nodes to sync your node with? Check out [this page](./../../develop/api/snapshots-archives).
-:::
-
-Once a few nodes in a network have taken state sync snapshots, new nodes can join the network using state sync.
-To do this, the node should first be configured as usual,
-and the following pieces of information must be obtained for light client verification:
-
-- Two available RPC servers (at least)
-- Trusted height
-- Block ID hash of trusted height
-
-The trusted hash must be obtained from a trusted source (eg. a block explorer),
-but the RPC servers do not need to be trusted.
-Tendermint will use the hash to obtain trusted app hashes from the blockchain
-in order to verify restored application snapshots.
-The app hash and corresponding height are the only pieces of information that
-can be trusted when restoring snapshots.
-Everything else can be forged by adversaries.
-
-In this guide we use Ubuntu 20.04
-
-### Prepare system
-
-Update system
-
-```bash
-sudo apt update -y
-```
-
-Upgrade system
-
-```bash
-sudo apt upgrade -y
-```
-
-Install dependencies
-
-```bash
-sudo apt-get install ca-certificates curl gnupg lsb-release make gcc git jq wget -y
-```
-
-Install Go
-
-```bash
-wget -q -O - https://raw.githubusercontent.com/canha/golang-tools-install-script/master/goinstall.sh | bash
-source ~/.bashrc
-```
-
-Set the node name
-
-```bash
-moniker="NODE_NAME"
-```
-
-## Use commands below for Testnet setup
-
-```bash
-SNAP_RPC1="http://bd-evmos-testnet-state-sync-node-01.bdnodes.net:26657"
-SNAP_RPC="http://bd-evmos-testnet-state-sync-node-02.bdnodes.net:26657"
-CHAIN_ID="evmos_9000-4"
-PEER="3a6b22e1569d9f85e9e97d1d204a1c457d860926@bd-evmos-testnet-seed-node-01.bdnodes.net:26656"
-wget -O $HOME/genesis.json https://archive.evmos.dev/evmos_9000-4/genesis.json 
-```
-
-## Use commands below for Mainnet setup
-
-```bash
-SNAP_RPC1="http://bd-evmos-mainnet-state-sync-us-01.bdnodes.net:26657"
-SNAP_RPC="http://bd-evmos-mainnet-state-sync-eu-01.bdnodes.net:26657"
-CHAIN_ID="evmos_9001-2"
-PEER="96557e26aabf3b23e8ff5282d03196892a7776fc@bd-evmos-mainnet-state-sync-us-01.bdnodes.net:26656,dec587d55ff38827ebc6312cedda6085c59683b6@bd-evmos-mainnet-state-sync-eu-01.bdnodes.net:26656"
-wget -O $HOME/genesis.json https://archive.evmos.org/mainnet/genesis.json 
-```
-
-### Install evmosd
-
-```bash
-git clone https://github.com/evmos/evmos.git && \ 
-cd evmos && \ 
-make install
-```
-
-### Configuration
-
-Node init
-
-```bash
-evmosd init $moniker --chain-id $CHAIN_ID
-```
-
-Move genesis file to .evmosd/config folder
-
-```bash
-mv $HOME/genesis.json ~/.evmosd/config/
-```
-
-Reset the node
-
-```bash
-evmosd tendermint unsafe-reset-all --home $HOME/.evmosd
-```
-
-Change config files (set the node name, add persistent peers, set indexer = "null")
-
-```bash
-sed -i -e "s%^moniker *=.*%moniker = \"$moniker\"%; " $HOME/.evmosd/config/config.toml
-sed -i -e "s%^indexer *=.*%indexer = \"null\"%; " $HOME/.evmosd/config/config.toml
-sed -i -e "s%^persistent_peers *=.*%persistent_peers = \"$PEER\"%; " $HOME/.evmosd/config/config.toml
-```
-
-Set the variables for start from snapshot
+There is no public snapshot download service for SteemVM. New nodes state-sync over p2p from the validators' own
+snapshots, using <https://rpc.steemvmscan.com> (the public CometBFT RPC) as the source of the trust anchor.
 
 :::tip
-**Note**: Usually, on other cosmos chains, the user is instructed to use as trusted height
-the latest height minus 2000 by default.
-However, snapshots of the Evmos chain take a long time to generate, which makes the gap between the snapshot height and
-the current latest height be more than 2000.
-This results in a context timeout error:
+The scripts do all of this for you:
 
-```
-5:33PM ERR error on light block request from witness, removing... error="post failed: Post \"http://bd-evmos-mainnet-state-sync-us-01.bdnodes.net:26657\": context deadline exceeded" module=light primary={} server=node
-```
+- `new-validator.sh` state-syncs a brand-new node once the chain is old enough;
+- `./reset.sh` wipes an existing node's chain data, keeps every key, and state-syncs;
+- `./update.sh --resync` does the same for a broken node (corrupt data, app hash mismatch, too far behind) on the
+  binary the chain runs today.
 
-To avoid this issue, simply pick a trusted height close to snapshot height.
-For example, if you know there's a snapshot at height `13286000`, consider a trust hash from block `13284000`.
-
-You can get the latest snapshot height from [Polkachu here.](https://polkachu.com/tendermint_snapshots/evmos).
-Otherwise, your node will find the available snapshots.
-You will see logs similar to this:
-
-```
-5:48PM INF Discovered new snapshot format=2 hash="�z���Մ��^��Q\x1a\\I_�\x0f�OT!�(jM�$!��" height=13286000 module=statesync server=node
-```
-
+Use the manual steps below only if you want to understand or control each step.
 :::
 
+You need:
+
+- a trusted height, comfortably behind the chain tip so that a snapshot at or before it exists;
+- the block hash at that height, from a trusted source;
+- at least two RPC servers for light client verification.
+
+### 1. Stop the node and wipe its chain data
+
+This keeps your keys (`priv_validator_key.json`, `node_key.json`, the keyring) and config. Don't start the node yet.
+
 ```bash
-LATEST_HEIGHT=$(curl -s $SNAP_RPC/block | jq -r .result.block.header.height); \
-BLOCK_HEIGHT=$((LATEST_HEIGHT - 40000)); \
-TRUST_HASH=$(curl -s "$SNAP_RPC/block?height=$BLOCK_HEIGHT" | jq -r .result.block_id.hash)
+docker compose stop steemvm
+docker compose run --rm --no-deps --entrypoint /root/go/bin/steemvmd steemvm \
+  comet unsafe-reset-all --home /root/.steemvm --keep-addr-book
 ```
 
-Check
+:::danger
+Never delete `~/.steemvm` wholesale: it holds your `priv_validator_key.json` and keyring.
+:::
+
+### 2. Fetch a trust anchor
+
+The scripts use a height 1000 blocks behind the tip:
 
 ```bash
-echo $LATEST_HEIGHT $BLOCK_HEIGHT $TRUST_HASH
+SEED_RPC=https://rpc.steemvmscan.com    # or http://<a-live-peer>:26657
+LATEST=$(curl -fsS "$SEED_RPC/status" | jq -r '.result.sync_info.latest_block_height')
+TRUST_HEIGHT=$((LATEST - 1000))
+TRUST_HASH=$(curl -fsS "$SEED_RPC/commit?height=$TRUST_HEIGHT" | jq -r '.result.signed_header.commit.block_id.hash')
+echo "trust_height=$TRUST_HEIGHT trust_hash=$TRUST_HASH"
 ```
 
 Output example (numbers will be different):
 
 ```bash
-376080 374080 F0C78FD4AE4DB5E76A298206AE3C602FF30668C521D753BB7C435771AEA47189
+trust_height=416041 trust_hash=F0C78FD4AE4DB5E76A298206AE3C602FF30668C521D753BB7C435771AEA47189
 ```
 
-If output is OK do next
+### 3. Configure `[statesync]`
+
+Edit the node home's `~/.steemvm/config/config.toml` (and `Instructions/config.toml`, to keep the two in step):
+
+```toml
+[statesync]
+enable = true
+rpc_servers = "https://rpc.steemvmscan.com:443,http://<another-live-peer>:26657"
+trust_height = <TRUST_HEIGHT from above>
+trust_hash = "<TRUST_HASH from above>"
+trust_period = "168h0m0s"
+```
+
+`rpc_servers` needs **2 or more** entries; the light client cross-checks them against each other. Two independent
+peers are stronger than the same one twice (the shipped template lists `https://rpc.steemvmscan.com:443` twice as a
+placeholder).
+
+Make sure `persistent_peers` lists live peers, since snapshots are fetched over p2p from them.
+`./update_peers.sh` rebuilds the list.
+
+### 4. Start the node
 
 ```bash
-sed -i.bak -E "s|^(enable[[:space:]]+=[[:space:]]+).*$|\1true| ; \
-
-s|^(rpc_servers[[:space:]]+=[[:space:]]+).*$|\1\"$SNAP_RPC,$SNAP_RPC1\"| ; \
-
-s|^(trust_height[[:space:]]+=[[:space:]]+).*$|\1$BLOCK_HEIGHT| ; \
-
-s|^(trust_hash[[:space:]]+=[[:space:]]+).*$|\1\"$TRUST_HASH\"| ; \
-
-s|^(seeds[[:space:]]+=[[:space:]]+).*$|\1\"\"|" ~/.evmosd/config/config.toml
+docker compose up -d
+docker compose logs -f steemvm
 ```
 
-### Create evmosd service
+When the node starts, it looks for a state sync snapshot in the network and restores it:
 
 ```bash
-echo "[Unit]
-Description=Evmosd Node
-After=network.target
-#
-[Service]
-User=$USER
-Type=simple
-ExecStart=$(which evmosd) start
-Restart=on-failure
-LimitNOFILE=65535
-#
-[Install]
-WantedBy=multi-user.target" > $HOME/evmosd.service; sudo mv $HOME/evmosd.service /etc/systemd/system/
+Discovering snapshots for 15s
+Discovered new snapshot        height=416000 hash=...
+Offering snapshot to ABCI app  height=416000 hash=...
+Snapshot accepted, restoring   height=416000 hash=...
+Fetching snapshot chunk        height=416000 chunk=0 total=...
+Applied snapshot chunk         height=416000 chunk=0 total=...
+Verified ABCI app              height=416000 appHash=...
+Snapshot restored              height=416000 hash=...
 ```
+
+After the snapshot is restored the node falls through to normal block sync. Wait for
+`"catching_up": false`:
 
 ```bash
-sudo systemctl enable evmosd.service && sudo systemctl daemon-reload
+curl -s http://localhost:26657/status | grep catching_up
 ```
 
-### Run evmosd
+### 5. Turn state sync off again
+
+`enable` only affects the bootstrap of an empty node home, but turning it off avoids surprises on a later reset:
 
 ```bash
-systemctl start evmosd
+sed -i.bak -E '/^\[statesync\]/,/^\[/{s/^enable = true/enable = false/}' ~/.steemvm/config/config.toml
 ```
 
-### Check logs
+### When state sync can't work
 
-```bash
-journalctl -u evmosd -f
-```
+If no reachable peer has a snapshot yet, the "discovering snapshots" phase finds nothing and keeps waiting. Check
+that your `persistent_peers` are live and that the trust height isn't older than the oldest snapshot they keep. The
+scripts don't attempt state sync on a chain younger than 1500 blocks; there, a plain replay from genesis is cheap.
 
-When the node is started it will then attempt to find a state sync snapshot in the network, and restore it:
-
-```bash
-Started node                   module=main nodeInfo="..."
-Discovering snapshots for 20s
-Discovered new snapshot        height=3000 format=1 hash=0F14A473
-Discovered new snapshot        height=2000 format=1 hash=C6209AF7
-Offering snapshot to ABCI app  height=3000 format=1 hash=0F14A473
-Snapshot accepted, restoring   height=3000 format=1 hash=0F14A473
-Fetching snapshot chunk        height=3000 format=1 chunk=0 total=3
-Fetching snapshot chunk        height=3000 format=1 chunk=1 total=3
-Fetching snapshot chunk        height=3000 format=1 chunk=2 total=3
-Applied snapshot chunk         height=3000 format=1 chunk=0 total=3
-Applied snapshot chunk         height=3000 format=1 chunk=1 total=3
-Applied snapshot chunk         height=3000 format=1 chunk=2 total=3
-Verified ABCI app              height=3000 appHash=F7D66BC9
-Snapshot restored              height=3000 format=1 hash=0F14A473
-Executed block                 height=3001 validTxs=16 invalidTxs=0
-Committed state                height=3001 txs=16 appHash=0FDBB0D5F
-Executed block                 height=3002 validTxs=25 invalidTxs=0
-Committed state                height=3002 txs=25 appHash=40D12E4B3
-```
-
-The node is now state synced, having joined the network in seconds
-
-### Use this command to switch off your State Sync mode, after node fully synced to avoid problems in future node restarts!
-
-```bash
-sed -i.bak -E "s|^(enable[[:space:]]+=[[:space:]]+).*$|\1false|" $HOME/.evmosd/config/config.toml
-```
-
-:::tip
-
-**Note**: Information included in this document is sourced from [Erik Grinaker](https://medium.com/@erikgrinaker),
-specifically his state sync guides for
-[Tendermint Core](https://medium.com/tendermint/tendermint-core-state-sync-for-developers-70a96ba3ee35) and the [Cosmos SDK](https://medium.com/cosmos-blockchain/cosmos-sdk-state-sync-guide-99e4cf43be2f).
-:::
+Replaying from genesis (`./reset.sh --no-statesync`) needs the binary of every version the chain has run, switched at
+each upgrade height. It is simple only while the chain has had no coordinated upgrade. After the v0.0.9 upgrade, use
+state sync.

@@ -4,39 +4,60 @@ sidebar_position: 3
 
 # List of Modules
 
-Here is a list of all production-grade modules that can be used on the Evmos blockchain, along with their respective documentation:
+Here is a list of the modules wired into the SteemVM chain (`app/app_config.go`, `app/evm.go`, `app/ibc.go`),
+along with their documentation.
 
-- [epochs](epochs.md) - Executes custom state transitions every period (*aka* epoch).
-- [erc20](erc20.md) - Trustless, on-chain bidirectional internal conversion of tokens
-  between Evmos' EVM and Cosmos runtimes.
-- [evm](evm.md) - Smart Contract deployment and execution on Cosmos
-- [feemarket](feemarket.md) - Fee market implementation based on the EIP-1559 specification.
-- [inflation](inflation.md) - Mint tokens and allocate them to staking rewards and the community pool.
-- [vesting](vesting.md) - Vesting accounts with lockup and clawback capabilities.
+## SteemVM
+
+- [steembridge](steembridge.md) (`x/oracle/bridge`) - The Steem ↔ SteemVM bridge (deposits, bridge-outs and
+  refunds), the Steem name service, validator identity data, bridge statistics, the fee split and the black-hole burn.
+- [oracle](oracle.md) (`x/oracle` and `x/oracle/data`) - The unified oracle slashing engine, and the commit-reveal
+  price feed for STEEM/USD, SBD/USD, STEEM/SBD and Steem's feed price.
+- `steemvm` (`x/steemvm`) - A scaffolded placeholder module that holds only an empty parameter set.
+
+## cosmos/evm
+
+SteemVM runs [cosmos/evm](https://github.com/cosmos/evm) v0.7.5 (release v0.0.9; mainnet runs v0.7.3 until the
+v0.0.9 upgrade).
+
+- [evm](evm.md) (`x/vm`) - Smart contract deployment and execution, Ethereum transactions and precompiles.
+- [erc20](erc20.md) - Token pairs between bank coins and ERC-20 tokens, including the SBD ERC-20 at `0x…0901`.
+- [feemarket](feemarket.md) - Fee market implementation based on the EIP-1559 specification, with a 1 gwei floor.
 
 ## Cosmos SDK
 
-Evmos uses the following Cosmos SDK modules:
+SteemVM uses the following Cosmos SDK (v0.54.4) modules:
 
-- [auth](https://docs.cosmos.network/main/modules/auth) - Authentication of accounts and transactions for Cosmos SDK applications.
-- [authz](https://docs.cosmos.network/main/modules/authz) -
-Authorization for accounts to perform actions on behalf of other accounts.
-- [bank](https://docs.cosmos.network/main/modules/bank) - Token transfer functionalities.
-- [capability](https://ibc.cosmos.network/main/ibc/capability-module) - Object capability implementation.
-- [distribution](https://docs.cosmos.network/main/modules/distribution) - Fee distribution, and staking token provision distribution.
-- [evidence](https://docs.cosmos.network/main/modules/evidence) - Evidence handling for double signing, misbehaviour, etc.
-- [feegrant](https://docs.cosmos.network/main/modules/feegrant) - Grant fee allowances for executing transactions.
+- [auth](https://docs.cosmos.network/sdk/v0.53/build/modules/auth) - Authentication of accounts and transactions.
+- [authz](https://docs.cosmos.network/sdk/v0.53/build/modules/authz) -
+  Authorization for accounts to perform actions on behalf of other accounts.
+- [bank](https://docs.cosmos.network/sdk/v0.53/build/modules/bank) - Token transfer functionalities. Every module account
+  is blocked from receiving funds.
+- [consensus](https://docs.cosmos.network/sdk/v0.53/build/modules/consensus) - CometBFT consensus parameters.
+- [distribution](https://docs.cosmos.network/sdk/v0.53/build/modules/distribution) - Fee distribution to stakers
+  (`community_tax` is 0: the fee split is done by `steembridge`).
+- [epochs](epochs.md) - Runs timers (`minute`, `hour`, `day`, `week`). No SteemVM module subscribes to them.
+- [evidence](https://docs.cosmos.network/sdk/v0.53/build/modules/evidence) - Evidence handling for double signing,
+  misbehaviour, etc.
+- [feegrant](https://docs.cosmos.network/sdk/v0.53/build/modules/feegrant) - Grant fee allowances for executing
+  transactions.
 - [genutil](https://github.com/cosmos/cosmos-sdk/tree/main/x/genutil) -
-variety of genesis utility functionalities for usage within a blockchain application
-- [gov](https://docs.cosmos.network/main/modules/gov) - On-chain proposals and voting.
-- [params](https://docs.cosmos.network/main/modules/params) - Globally available parameter store.
-- [slashing](https://docs.cosmos.network/main/modules/slashing) - Validator punishment mechanisms.
-- [staking](https://docs.cosmos.network/main/modules/staking) - Proof-of-Stake layer for public blockchains.
-- [upgrade](https://docs.cosmos.network/main/modules/upgrade) - Software upgrades handling and coordination.
+  Genesis utilities (`gentx`, `collect-gentxs`, …).
+- [gov](https://docs.cosmos.network/sdk/v0.53/build/modules/gov) - On-chain proposals and voting.
+- [mint](https://docs.cosmos.network/sdk/v0.53/build/modules/mint) - Present but zeroed: SteemVM has **no inflation**.
+  Every STEEM was bridged in from Steem.
+- [params](https://docs.cosmos.network/sdk/v0.53/build/modules/params) - Legacy parameter store.
+- [slashing](https://docs.cosmos.network/sdk/v0.53/build/modules/slashing) - Validator punishment for downtime and
+  double signing.
+- [staking](https://docs.cosmos.network/sdk/v0.53/build/modules/staking) - Proof-of-Stake layer. SteemVM wraps its message
+  server (`app/stakinggate`) so that creating or editing a validator requires a verified Steem identity.
+- [upgrade](https://docs.cosmos.network/sdk/v0.53/build/modules/upgrade) - Software upgrades handling and coordination.
+- [vesting](https://docs.cosmos.network/sdk/v0.53/build/modules/auth/vesting) - Standard SDK vesting accounts.
 
 ## IBC
 
-Evmos uses the following the IBC modules for the SDK:
+SteemVM uses the following IBC modules from ibc-go v11.2.0. No IBC clients or channels exist on mainnet yet.
 
-- [interchain-accounts](https://ibc.cosmos.network/main/apps/interchain-accounts/overview.html)
-- [transfer](https://ibc.cosmos.network/main/apps/transfer/overview.html)
+- core, with the `07-tendermint` and `06-solomachine` light clients
+- [transfer](https://ibc.cosmos.network/main/apps/transfer/overview)
+- [interchain-accounts](https://ibc.cosmos.network/main/apps/interchain-accounts/overview)

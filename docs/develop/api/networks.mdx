@@ -2,63 +2,63 @@
 sidebar_position: 1
 ---
 
+import ProjectValue from '@site/src/components/ProjectValue';
+
 # Networks
 
 ## Public Available Endpoints
 
-Below is a list of publicly available endpoints that you can use to connect to the Evmos mainnet and
-public testnets:
+Below is the list of public endpoints that you can use to connect to the <ProjectValue keyword="name" /> mainnet
+(Cosmos chain ID `SteemVM-Manaslu-81630`, EVM chain ID <ProjectValue keyword="chain_id" />). They are run by the
+SteemVM team. No third-party RPC provider serves <ProjectValue keyword="name" /> at this time.
 
 :::tip
-You can also use [chainlist.org](https://chainlist.org/) to add the node directly to [Metamask](https://academy.evmos.org/articles/beginner/connect-your-wallet/metamask).
+To add the network to MetaMask, use RPC URL <ProjectValue keyword="rpc_url" />, chain ID
+<ProjectValue keyword="chain_id" />, currency symbol <ProjectValue keyword="ticker" /> (18 decimals) and block
+explorer <ProjectValue keyword="evm_explorer_url" />. See [Connect to mainnet](/develop/mainnet) for the full steps.
 :::
 
 :::note
-If you are searching for the protobuf interfaces, head over [here](https://buf.build/evmos).
+If you are looking for the protobuf interfaces, they live in the
+[`proto/`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/tree/release/v0.0.9/proto) folder of the
+SteemVM repository (`steemvm.steembridge.v1`, `steemvm.oracle.data.v1`, `steemvm.oracle.v1`,
+`steemvm.steemvm.v1`). The standard modules use the upstream Cosmos SDK, cosmos/evm and ibc-go protos.
 :::
 
 ### Mainnet
 
-| Address                                       | Category               | Maintainer                              | Node Type  |
-| --------------------------------------------- | ---------------------- | --------------------------------------- | -----------|
-| `https://evmos.lava.build`                    | `Ethereum` `JSON-RPC`  | [Lava Network](https://lavanet.xyz)             | Pruned     |
-| `wss://evmos.lava.build/websocket`            | `Ethereum` `WSS`       | [Lava Network](https://lavanet.xyz)             | Pruned     |
-| `https://evmos.rest.lava.build`               | `Cosmos` `REST`        | [Lava Network](https://lavanet.xyz)             | Pruned     |
-| `https://evmos.tendermintrpc.lava.build`         | `Tendermint` `RPC`     | [Lava Network](https://lavanet.xyz)             | Pruned     |
-| `wss://evmos.tendermintrpc.lava.build/websocket` | `Tendermint` `WSS`     | [Lava Network](https://lavanet.xyz)             | Pruned     |
-| `evmos.grpc.lava.build:443`              | `Cosmos` `gRPC`        | [Lava Network](https://lavanet.xyz)             | Pruned     |
-| `https://evmos-json-rpc.stakely.io`           | `Ethereum` `JSON-RPC`  | [Stakely](https://stakely.io/)          | Pruned  |
-| `https://evmos-rpc.stakely.io`                | `Tendermint` `RPC`         | [Stakely](https://stakely.io/)          | Pruned  |
-| `https://evmos-lcd.stakely.io`                | `Cosmos` `REST`        | [Stakely](https://stakely.io/)          | Pruned  |
-| `https://evmos-mainnet.public.blastapi.io`    | `Ethereum` `JSON-RPC`  | [BLAST](https://blastapi.io/)           | Pruned  |
-| `wss://evmos-mainnet.public.blastapi.io`      | `Ethereum` `Websocket` | [BLAST](https://blastapi.io/)           | Pruned  |
-| `https://evmos-evm-rpc.publicnode.com`        | `Ethereum` `JSON-RPC`  | [Allnodes](https://evmos.publicnode.com/) | Pruned  |
-| `https://evmos-rpc.publicnode.com`            | `Tendermint` `RPC`     | [Allnodes](https://evmos.publicnode.com/) | Pruned  |
-| `https://evmos-rest.publicnode.com`           | `Cosmos` `REST`        | [Allnodes](https://evmos.publicnode.com/) | Pruned  |
-| `https://evmos-grpc.publicnode.com`           | `Cosmos` `GRPC`        | [Allnodes](https://evmos.publicnode.com/) | Pruned  |
-| `https://evmos.drpc.org`                      | `Ethereum` `JSON-RPC`   | [dRPC](https://drpc.org/)  | Pruned |
-| `wss://evmos.drpc.org`                        | `Ethereum` `Websocket` | [dRPC](https://drpc.org/)  | Pruned |
+| Address                                 | Category               | Maintainer                                                             | Node Type |
+| --------------------------------------- | ---------------------- | ---------------------------------------------------------------------- | --------- |
+| `https://evm.steemvmscan.com`           | `Ethereum` `JSON-RPC`  | [SteemVM](https://github.com/blazeapps007/SteemVirtualMachine-EVM)     | Archive   |
+| `wss://evm-ws.steemvmscan.com`          | `Ethereum` `WSS`       | [SteemVM](https://github.com/blazeapps007/SteemVirtualMachine-EVM)     | Archive   |
+| `https://rpc.steemvmscan.com`           | `CometBFT` `RPC`       | [SteemVM](https://github.com/blazeapps007/SteemVirtualMachine-EVM)     | Pruned    |
+| `wss://rpc.steemvmscan.com/websocket`   | `CometBFT` `WSS`       | [SteemVM](https://github.com/blazeapps007/SteemVirtualMachine-EVM)     | Pruned    |
+| `https://api.steemvmscan.com`           | `Cosmos` `REST`        | [SteemVM](https://github.com/blazeapps007/SteemVirtualMachine-EVM)     | Pruned    |
 
+The EVM JSON-RPC endpoints (HTTPS and WebSocket) serve the `eth`, `net`, `web3`, `txpool` and `debug` namespaces
+(see [Ethereum JSON-RPC](./ethereum-json-rpc/index.md)) and answer state queries back to the first blocks. The
+WebSocket endpoint also takes `eth_subscribe` subscriptions. The CometBFT RPC keeps every block from height 1, but
+the Cosmos REST API only answers state queries for recent heights.
+
+There is no public Cosmos gRPC endpoint. For gRPC, run your own node: it listens on port `9090` (see
+[API clients](./index.mdx#clients)).
 
 ### Testnet
 
-| Address                                      | Category               | Maintainer                              | Node Type  |
-| --------------------------------------------- | ---------------------- | --------------------------------------- | -----------|
-| `https://evmos-testnet.lava.build`            | `Ethereum` `JSON-RPC`  | [Lava Network](https://lavanet.xyz)             | Pruned     |
-| `wss://evmos-testnet.lava.build/websocket`    | `Ethereum` `WSS`       | [Lava Network](https://lavanet.xyz)             | Pruned     |
-| `https://rest.evmos-testnet.lava.build`       | `Cosmos` `REST`        | [Lava Network](https://lavanet.xyz)             | Pruned     |
-| `https://tm.evmos-testnet.lava.build`         | `Tendermint` `RPC`     | [Lava Network](https://lavanet.xyz)             | Pruned     |
-| `wss://tm.evmos-testnet.lava.build/websocket` | `Tendermint` `WSS`     | [Lava Network](https://lavanet.xyz)             | Pruned     |
-| `grpc.evmos-testnet.lava.build:443`           | `Cosmos` `gRPC`        | [Lava Network](https://lavanet.xyz)             | Pruned     |
-| `https://evmos-testnet-rpc.polkachu.com:443` | `Tendermint` `RPC`     | [Polkachu](https://polkachu.com)        | Pruned  |
+<ProjectValue keyword="name" /> has no public testnet at this time. To test contracts and integrations, run a
+[local network](/develop/testnet) with `steemvmd` or `ignite chain serve`.
 
+## Explorers and Apps
 
-## On-Demand Services
+| Address                                     | Description                                                     |
+| ------------------------------------------- | --------------------------------------------------------------- |
+| <ProjectValue keyword="cosmos_explorer_url" /> | Cosmos explorer (blocks, validators, Cosmos transactions)     |
+| <ProjectValue keyword="evm_explorer_url" />    | EVM explorer (Blockscout-style, with an `/api` endpoint)      |
+| <ProjectValue keyword="app_url" />             | Project app: supply, `svm.bank` reserves and chain stats       |
 
-### Lava
+## Run Your Own Endpoint
 
-Lava is an open source protocol that serves as a p2p market for blockchain RPC & APIs. It gives wallets, dapps and indexers the most reliable RPC by optimally routing requests through a globally distributed network of node providers.
-
-In simpler words, Lava pairs consumers and providers of RPC in a similar way to how Uber connects passengers and drivers. Users of Lava enjoy top quality of service and data reliability & accuracy, ensured by Lava protocol and the crypto-economic framework
-
-In partnership with Evmos, Lava is the providing a highly reliable, community-powered free public endpoints you can find above. If you’re looking for higher rate-limits and usage analytics, [check out the Lava Gateway](https://gateway.lavanet.xyz?utm_source=evmos-docs&utm_medium=referral&utm_campaign=evmos-iprpc).
+To serve the same APIs yourself, start a node (see [Join mainnet](/validate/mainnet) or the
+[keyless RPC node](https://github.com/blazeapps007/SteemVirtualMachine-EVM/tree/release/v0.0.9/rpc-node) compose
+file in the repository) and put a TLS proxy in front of its localhost ports. The repository ships an nginx template
+in `Instructions/nginx.conf`; section 12 of `Instructions/README.md` walks through it.

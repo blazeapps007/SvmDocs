@@ -4,53 +4,34 @@ sidebar_position: 5
 
 # Mempool
 
-Learn about the available mempool options in Tendermint.
+Learn how the SteemVM mempool works and how to configure it.
 
-## FIFO Mempool
+## The App-Side Mempool
 
-The mempool holds uncommitted transactions, which are not yet included in a block.
-The default mempool implementation for Tendermint blockchains follows a first-in-first-out (FIFO) principle,
-which means the ordering of transactions depends solely on the order in which they arrive at the node.
-The first transaction to be received will be the first transaction to be processed.
-This is true for gossiping the received transactions to the rest of the peers as well as including them in a block.
+The mempool holds uncommitted transactions that are not yet included in a block. CometBFT's default mempool
+(`"flood"`) is a first-in-first-out list that CometBFT manages itself. SteemVM doesn't use it.
 
-## Prioritized Mempool
+SteemVM runs the EVM-aware **application-side mempool** of [cosmos/evm](https://github.com/cosmos/evm) (wired in
+`app/evm.go`, `configureEVMMempool`). cosmos/evm requires this mempool as of v0.7.0. The application, not CometBFT,
+stores the pending transactions and builds block proposals from them:
 
-Starting with [Tendermint v0.35](https://github.com/tendermint/tendermint/blob/v0.35.0/CHANGELOG.md)
-(has also been backported to [v0.34.20](https://github.com/tendermint/tendermint/blob/17c94bb0dcb354c57f49cdcd1e62f4742752c803/UPGRADING.md?plain=1#L54))
-it is possible to use a prioritized mempool implementation.
-This allows validators to choose transactions based on the associated fees or other incentive mechanisms.
-It is achieved by passing a `priority` field with each [`CheckTx` response](https://github.com/tendermint/tendermint/blob/17c94bb0dcb354c57f49cdcd1e62f4742752c803/proto/tendermint/abci/types.proto#L234),
-which is run on any transaction trying to enter the mempool.
+- **EVM transactions** go to an Ethereum-style transaction pool. Transactions are kept per sender in nonce order: a
+  transaction with a nonce gap waits in a queue until the missing nonces arrive, and a pending transaction can be
+  replaced by one with the same nonce and a high enough fee bump.
+- **Cosmos transactions** (staking, governance, bridge attestations, price votes) go to a separate Cosmos pool.
+- **Block proposals.** When the node proposes a block, it re-runs the full ante checks on every transaction at the
+  proposal's own height and time (from v0.0.9). A transaction that has expired since it entered the mempool is no
+  longer proposed.
 
-Evmos supports [EIP-1559](https://eips.ethereum.org/EIPS/eip-1559#simple-summary) EVM transactions through its
-[feemarket module](./../../protocol/modules/feemarket).
-This transaction type uses a base fee and a selectable priority tip that add up to the total transaction fees.
-The prioritized mempool presents an option to automatically make use of this mechanism regarding block generation.
-
-When using the prioritized mempool, transactions for the next produced block are chosen
-by order of their priority (i.e. their fees) from highest to lowest.
-Should the mempool be full, the prioritized implementation allows
-to remove the transactions with the lowest priority until enough disk space is available for
-an incoming, higher-priority transaction
-(see [v1/mempool.go](https://github.com/tendermint/tendermint/blob/17c94bb0dcb354c57f49cdcd1e62f4742752c803/mempool/v1/mempool.go#L505C2-L576)
-implementation for more details).
-
-:::tip
-Even though the transaction processing can be ordered by priority,
-the gossiping of transactions will always be according to FIFO.
-:::
+SteemVM supports [EIP-1559](https://eips.ethereum.org/EIPS/eip-1559) EVM transactions through its
+[feemarket module](./../../protocol/modules/feemarket): a base fee plus a priority tip. The block gas limit is
+unlimited (`max_gas = -1`), so the base fee stays at the 1 gwei floor.
 
 ## Configuration
 
-To use the a prioritized mempool, adjust `version = "v1"` in the node configuration at `~/.evmosd/config/config.toml`.
-The default value `"v0"` indicates the traditional FIFO mempool.
+### `config.toml`
 
-:::tip
-Remember to **restart** the node for the changes to take effect.
-:::
-
-See the relevant excerpt from `config.toml` here:
+The node must tell CometBFT that the application owns the mempool:
 
 ```toml
 #######################################################
@@ -58,18 +39,83 @@ See the relevant excerpt from `config.toml` here:
 #######################################################
 [mempool]
 
-# Mempool version to use:
-#   1) "v0" - (default) FIFO mempool.
-#   2) "v1" - prioritized mempool.
-version = "v1"
+#  - "app"   : required as of cosmos/evm v0.7.0 when the app wires its own
+#  EVM-aware mempool ("Krakatoa", see app/evm.go's configureEVMMempool) — this
+#  app always does.
+type = "app"
 ```
+
+`steemvmd` writes `type = "app"` in a freshly generated `config.toml`, and the shipped
+`Instructions/config.toml.example` has it too. With any other value the node refuses to start:
+
+```text
+EVM mempool enabled, but comet-bft has invalid config.toml:mempool.type (want 'app', got 'flood')
+```
+
+An older `config.toml` carried over from another setup can still say `"flood"`. Fix it in place with:
+
+```bash
+./new-validator.sh --fix-config
+```
+
+It patches `type = "flood"` to `type = "app"` in the node home's and the `Instructions/` copy of `config.toml`,
+touching nothing else, and restarts the node.
+
+Keep `broadcast = true` (the shipped value) so your node gossips the transactions it receives to its peers.
+
+### `app.toml`
+
+The EVM pool's limits live in `app.toml`. The shipped values:
+
+```toml
+[evm]
+  min-tip = 0
+
+  [evm.mempool]
+    account-queue = 64
+    account-slots = 16
+    global-queue = 1024
+    global-slots = 5120
+    lifetime = "3h0m0s"
+    price-bump = 10
+    price-limit = 1
+```
+
+| Setting | Meaning |
+|---|---|
+| `price-limit` | Minimum gas price (in wei) to enforce for acceptance into the pool |
+| `price-bump` | Minimum price bump, in percent, to replace an already pending transaction with the same nonce |
+| `account-slots` | Executable transaction slots guaranteed per account |
+| `global-slots` | Maximum executable transaction slots for all accounts |
+| `account-queue` | Maximum non-executable (nonce-gapped) transaction slots per account |
+| `global-queue` | Maximum non-executable transaction slots for all accounts |
+| `lifetime` | Maximum time a non-executable transaction stays queued |
+| `min-tip` (`[evm]`) | Minimum priority fee for the mempool |
+
+Independently of these, the node rejects transactions below its `minimum-gas-prices` (`1000000000asteem`, 1 gwei),
+except the fee-exempt validator attestations and name confirmations.
+
+:::tip
+Remember to **restart** the node for the changes to take effect.
+:::
+
+## Inspecting the Mempool
+
+The Docker image enables the `txpool` JSON-RPC namespace, so on your own node you can query pending EVM transactions:
+
+```bash
+curl -s -X POST -H 'Content-Type: application/json' \
+  --data '{"jsonrpc":"2.0","method":"txpool_status","params":[],"id":1}' http://localhost:8545
+```
+
+Because the pool is cosmos/evm's own mempool rather than go-ethereum's, treat the `txpool_*` answers as a best-effort
+view of it.
 
 ## Resources
 
 More detailed information can be found here:
 
-- [Tendermint ADR-067 - Mempool Refactor](https://github.com/tendermint/tendermint/blob/main/docs/architecture/adr-067-mempool-refactor.md).
-- [Blogpost: Tendermint v0.35 Announcement](https://medium.com/tendermint/tendermint-v0-35-introduces-prioritized-mempool-a-makeover-to-the-peer-to-peer-network-more-61eea6ec572d)
+- [cosmos/evm](https://github.com/cosmos/evm) (releases and changelog)
+- [CometBFT documentation](https://docs.cometbft.com/)
 - [EIP-1559: Fee market change for ETH 1.0 chain](https://eips.ethereum.org/EIPS/eip-1559)
 - [EIP-1559 FAQ](https://notes.ethereum.org/@vbuterin/eip-1559-faq)
-- [Blogpost: What is EIP-1559? How will it change Ethereum?](https://consensys.net/blog/quorum/what-is-eip-1559-how-will-it-change-ethereum/)

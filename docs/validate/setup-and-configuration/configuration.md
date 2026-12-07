@@ -4,93 +4,130 @@ sidebar_position: 2
 
 # Configuration
 
-## Server Timezone
+## Configuration Files
 
-Make sure your server **timezone configuration is UTC**.
-To know what is your current timezone, run the `timedatectl` command.
+A SteemVM node reads three files in its home's `config/` directory (`~/.steemvm/config`):
 
-:::danger
-🚨 **DANGER**: Having a different timezone configuration
-may cause a `LastResultsHash` mismatch error.
-This will take down your node!
+| File | Holds |
+|---|---|
+| `config.toml` | CometBFT settings: p2p, peers, consensus timeouts, mempool type, state-sync |
+| `app.toml` | Application settings: gas price floor, pruning, APIs, EVM JSON-RPC, EVM mempool, snapshots |
+| `client.toml` | CLI defaults: chain ID, keyring backend, node address |
+
+The repository ships the templates `Instructions/config.toml.example` and `Instructions/app.toml.example`. With Docker
+Compose, the image's entrypoint copies them to `Instructions/config.toml` and `Instructions/app.toml` if those don't
+exist yet, and, on an empty node home only, copies them (with `client.toml` and `genesis.json`) into
+`~/.steemvm/config`. After that the node home keeps its own copies: edit `~/.steemvm/config/*.toml` and restart the
+node (`docker compose restart steemvm`). The scripts patch both the `Instructions/` copy and the node home's copy.
+
+:::tip
+Start from the shipped templates rather than from the files a bare `steemvmd init` writes. They carry settings the
+node needs, such as `[mempool] type = "app"`, `minimum-gas-prices` and the EVM chain ID. `./new-validator.sh
+--fix-config` patches known stale values on an existing node.
 :::
 
 ## Block Time
 
-The timeout-commit value in the node config defines how long we wait after committing a block,
-before starting on the new height
-(this gives us a chance to receive some more pre-commits, even though we already have +2/3).
-The current default value is `"3s"`.
-
-:::tip
-**Note**: From v6, this is handled automatically by the server when initializing the node.
-Validators will need to ensure their local node configurations in order to speed up the network to ~4s block times.
-:::
+SteemVM produces a block about every 6 seconds. The `timeout_commit` value in `config.toml` defines how long the node
+waits after committing a block before starting on the new height (this gives it a chance to receive some more
+precommits, even though it already has +2/3). The shipped value is `"6s"`:
 
 ```toml
-# In ~/.evmosd/config/config.toml
-
 #######################################################
 ###         Consensus Configuration Options         ###
 #######################################################
 [consensus]
 
-### ... 
+# ...
 
-# How long we wait after committing a block, before starting on the new
-# height (this gives us a chance to receive some more precommits, even
-# though we already have +2/3).
-timeout_commit = "3s"
+timeout_commit = "6s"
 ```
+
+Keep the shipped consensus timeouts so your node agrees with the rest of the validator set on timing.
+
+## Gas Price Floor
+
+The chain's EVM gas floor is 1 gwei (`1000000000asteem` per gas). The node's own minimum for transactions it accepts
+into its mempool is set in `app.toml`:
+
+```toml
+minimum-gas-prices = "1000000000asteem"
+```
+
+`steemvmd` also uses this value as its default, so the node never refuses to start for an empty setting. Validator
+bridge attestations and name confirmations are fee-exempt and are accepted at zero fee.
 
 ## Peers
 
-In `~/.evmosd/config/config.toml` you can set your peers.
-
-See the [Add persistent peers section](./../testnet#add-persistent-peers) in our docs for an automated method, but
-field should look something like a comma separated string of peers (do not copy this, just an example):
+In `config.toml` you can set your peers. The template ships `persistent_peers` for live mainnet nodes. The field is a
+comma separated string of `node-id@ip:port` entries:
 
 ```toml
-persistent_peers = "5576b0160761fe81ccdf88e06031a01bc8643d51@195.201.108.97:24656,13e850d14610f966de38fc2f925f6dc35c7f4bf4@176.9.60.27:26656,38eb4984f89899a5d8d1f04a79b356f15681bb78@18.169.155.159:26656,59c4351009223b3652674bd5ee4324926a5a11aa@51.15.133.26:26656,3a5a9022c8aa2214a7af26ebbfac49b77e34e5c5@65.108.1.46:26656,4fc0bea2044c9fd1ea8cc987119bb8bdff91aaf3@65.21.246.124:26656,6624238168de05893ca74c2b0270553189810aa7@95.216.100.80:26656,9d247286cd407dc8d07502240245f836e18c0517@149.248.32.208:26656,37d59371f7578101dee74d5a26c86128a229b8bf@194.163.172.168:26656,b607050b4e5b06e52c12fcf2db6930fd0937ef3b@95.217.107.96:26656,7a6bbbb6f6146cb11aebf77039089cd038003964@94.130.54.247:26656"
+persistent_peers = "11c8b6936ea5ba2f9f102a8dc62c80b731252fc9@57.131.13.43:26656,69992c6fb7310fe8002b33b06bc8e9f4914dec09@45.151.123.214:26656"
 ```
+
+To rebuild the list from the live network, run `./update_peers.sh --restart` from the repository root. It asks
+<https://rpc.steemvmscan.com> for its own node and its connected peers, adds a standing list of validator IPs, and
+keeps only peers whose p2p port answers from your server. It leaves out your own node, private addresses and
+duplicates.
 
 ### Sharing your Peer
 
-You can see and share your peer with the `tendermint show-node-id` command
+You can see your node ID with the `comet show-node-id` command:
 
 ```bash
-evmosd tendermint show-node-id
-ac29d21d0a6885465048a4481d16c12f59b2e58b
+docker exec steemvm-node /root/go/bin/steemvmd comet show-node-id --home /root/.steemvm
 ```
 
 - **Peer Format**: `node-id@ip:port`
-- **Example**: `ac29d21d0a6885465048a4481d16c12f59b2e58b@143.198.224.124:26656`
+- **Example**: `11c8b6936ea5ba2f9f102a8dc62c80b731252fc9@57.131.13.43:26656`
 
 ### Healthy peers
 
-If you are relying on just a seed node and no persistent peers or a low amount of them,
-please increase the following params in the `config.toml`:
+The template allows 40 inbound and 10 outbound peers:
 
 ```toml
 # Maximum number of inbound peers
-max_num_inbound_peers = 120
+max_num_inbound_peers = 40
 
 # Maximum number of outbound peers to connect to, excluding persistent peers
-max_num_outbound_peers = 60
+max_num_outbound_peers = 10
 ```
+
+If your node relies on few persistent peers, you can raise these values.
+
+## Ports and APIs
+
+| Port | Service | Shipped setting |
+|---|---|---|
+| `26656` | CometBFT p2p | Open to the internet |
+| `26657` | CometBFT RPC | `127.0.0.1` only in `docker-compose.yml` |
+| `1317` | Cosmos REST API | `127.0.0.1` only |
+| `9090` | gRPC | `127.0.0.1` only |
+| `8545` / `8546` | EVM JSON-RPC (HTTP / WebSocket) | `127.0.0.1` only |
+
+The Docker image starts the node with flags that turn on the gRPC, REST and EVM JSON-RPC servers and bind them inside
+the container; `docker-compose.yml` then publishes every port except p2p on `127.0.0.1` only. The JSON-RPC server is
+started with the `eth,net,web3,txpool,debug` namespaces and its indexer on. A validator should keep these ports
+private. To serve them publicly, run a separate full node behind a TLS reverse proxy (`Instructions/nginx.conf`, and
+section 12 of the validator guide).
+
+The `debug_*` methods are expensive and a DoS vector on a public endpoint. Custom JavaScript tracers are off unless
+`[json-rpc] enable-custom-js-tracers = true` in `app.toml`; keep it `false` on any node serving the public.
 
 ## EIP-155 Replay Protection
 
-The EIP-155 replay protection is enabled globally in the EVM module parameters.
-In case this is disabled as a global requirement, node operators can opt into supporting unprotected transactions
-by adjusting the corresponding setting in the [node configuration](https://github.com/evmos/evmos/blob/v18.1.0/server/config/toml.go#L74-L76):
+EIP-155 signed transactions include the chain ID (`81630` on SteemVM), so they can't be replayed on another chain.
+The node's JSON-RPC server rejects unprotected (non EIP-155) transactions unless you opt in, in `app.toml`:
 
 ```toml
-# in $HOME/.evmosd/config/config.toml
+[json-rpc]
 
 # AllowUnprotectedTxs restricts unprotected (non EIP-155 signed) transactions to be submitted via
-# the node's RPC when the global parameter is disabled.
-allow-unprotected-txs = true  # false by default
+# the node's RPC.
+allow-unprotected-txs = false  # the shipped value
 ```
 
-More information about EIP-155 can be found here: [EIP-155: Replay Protection](../../protocol/concepts/replay-protection.md).
+Leave it `false` unless you have a specific reason, such as relaying a pre-signed deployment transaction.
+
+More information about EIP-155 can be found here: [EIP-155: Replay Protection](/protocol/concepts/replay-protection).

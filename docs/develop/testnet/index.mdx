@@ -1,41 +1,71 @@
 # Testnet
 
-import { chainConfig, handler } from '@site/src/utils/ChainConfig';
+import ProjectValue from '@site/src/components/ProjectValue';
 
-The Evmos Testnet is a decentralized blockchain network
-that runs parallel to the Mainnet.
-It allows developers to test and deploy their decentralized applications (dApps)
-in a safe and secure environment without the risk of losing real funds.
-It is run by Validators using the same software as on the Evmos Mainnet,
-which means it is built using the Ethereum Virtual Machine (EVM)
-and supports the Ethereum toolchain.
-This makes it compatible with a vast ecosystem
-of existing Ethereum-based applications and tools.
+<ProjectValue keyword="name" /> has **no public testnet** at this time. Mainnet
+(<ProjectValue keyword="cosmos_chain_id" />) is the only public network, and it has no faucet.
 
-Using the Evmos Testnet provides several benefits for dApp developers.
-Firstly, it enables them to test and refine their smart contracts
-and dApps in a sandbox environment without the risk of making costly mistakes.
-Developers can experiment with different use cases and scenarios,
-simulate various network conditions,
-and stress test their applications to ensure they are scalable and resilient.
-Secondly, the Evmos Testnet provides a community-driven
-and collaborative platform for developers to share knowledge, best practices, and code.
-This can help developers to speed up their development process
-and tap into a wealth of resources and expertise.
+To develop and test without real funds, run <ProjectValue keyword="name" /> locally instead.
+A local network runs the same <ProjectValue keyword="binary" /> binary as mainnet, so your contracts
+see the same EVM and can use the same precompiles, including the
+<ProjectValue keyword="name" />-specific `steembridge` (`0x…0900`) and `oracledata` (`0x…0902`) ones.
+A fresh genesis from `steemvmd init` activates all precompiles. You control every account, so you can fund yourself
+and reset the chain whenever you like.
 
-Find out below how to connect to Testnet
-and request testnet tokens from the Faucet to start developing.
-Note, that tokens on Testnet don’t have actual value,
-so that you don’t need to worry about losing funds.
+## Local network options
 
-## Connect to Testnet
+| Option | What you get | Guide |
+| ------ | ------------ | ----- |
+| Single node | One validator on your machine, started with <ProjectValue keyword="binary" />. The quickest way to get a local EVM JSON-RPC. | [Single node](/protocol/steemvmd-cli/single-node) |
+| Multiple nodes | A multi-validator network on one machine or in Docker, set up with `steemvmd multi-node`. Useful to test validator operations, consensus and upgrades. | [Multiple nodes](/protocol/steemvmd-cli/multi-nodes) |
+| Ignite | `ignite chain serve` builds the chain from source and starts a throwaway dev chain from the repository's `config.yml`. | See below |
 
-:::tip
-Add Evmos Testnet to Keplr.
+### Ignite dev chain
 
-<button onClick={() => handler()} className="bg-red mt-4 hover:bg-red1 text-white font-bold py-2 px-4 rounded">
-  Add Configuration to Testnet
-</button>
+The [SteemVM repository](https://github.com/blazeapps007/SteemVirtualMachine-EVM) includes a
+[`config.yml`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/config.yml)
+for [Ignite CLI](https://docs.ignite.com/). From the repository root, run:
 
-To add Evmos to Metamask, head over [here](https://chainlist.org/?testnets=true&search=evmos) to add Testnet and Mainnet.
+```bash
+ignite chain serve
+```
+
+This builds `steemvmd` (a C toolchain is required) and starts a single-validator chain with a funded dev account
+(`blaze.apps`: 1,000 STEEM, 800 of it bonded) and the same 1 gwei gas price floor as mainnet. Some parameters differ
+from mainnet: for example, this config activates only the bech32, staking, distribution, `steembridge` and
+`oracledata` precompiles. Edit `config.yml` to change them.
+
+:::note
+The [validator identity gate](/validate/mainnet) applies on local chains too, whenever the bridge's name service is
+enabled. Genesis validators are exempt, but a validator created after launch needs an ACTIVE Steem name link as its
+moniker and its Steem public keys in `details`, unless you set the `steembridge` parameter `name_service_enabled` to
+`false` in your local genesis.
 :::
+
+:::warning
+The dev account's mnemonic is public in `config.yml`. Use it only on a local chain and never fund it on mainnet.
+:::
+
+### Connect your tools to the local node
+
+- EVM JSON-RPC: <ProjectValue keyword="rpc_url_local" /> (WebSocket `ws://localhost:8546`). Make sure the JSON-RPC
+  server is on: `[json-rpc] enable = true` in `app.toml`, or start the node with `--json-rpc.enable`.
+- CometBFT RPC: `http://localhost:26657`, Cosmos REST: `http://localhost:1317`, gRPC: `localhost:9090`.
+- The EVM chain ID is fixed in the binary: a local node also reports <ProjectValue keyword="chain_id" />
+  (<ProjectValue keyword="chain_id_hex" />). In MetaMask, add the local node as a separate network with the RPC URL
+  above.
+
+:::caution
+Because local nodes use the same EVM chain ID as mainnet, a transaction signed for your local chain is also valid on
+mainnet if the same account has the same nonce there. Use dedicated development keys for local testing, never a key
+that holds real STEEM.
+:::
+
+## Testing against a plain EVM
+
+Hardhat Network, Anvil and similar local EVMs are fine for testing pure Solidity logic. They do not have
+<ProjectValue keyword="name" />'s precompiles (bridge, name service, price feed, staking, governance), so test anything
+that calls those on a local <ProjectValue keyword="name" /> node.
+
+When you are ready, see [Mainnet](/develop/mainnet) for deployment and [Get STEEM](/develop/get-steem) for funding your
+deployer account.

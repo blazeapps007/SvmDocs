@@ -1,0 +1,254 @@
+---
+sidebar_position: 1
+---
+
+# Configuration
+
+The following page will guide you through the configuration of a SteemVM node and of the `steemvmd` client.
+The node runs the blockchain network, produces blocks and validates transactions.
+The client is the gateway you use to send transactions to the network and query its state.
+Additionally we walk through [running the JSON-RPC server](#running-the-json-rpc-server).
+
+These configurations can impact the performance, security, and functionality of your node.
+Thus, understanding and correctly configuring your node and client is essential.
+
+## Config and data directory
+
+By default, your config and data are stored in the `~/.steemvm` directory. You can change it with the global
+`--home <directory>` flag, and you can keep several home directories, each for a different chain.
+
+```bash
+.                                   # ~/.steemvm
+  ├── data/                           # The databases used by the node.
+  ├── keyring-test/                   # Keys, if you use the "test" keyring backend.
+  ├── cosmovisor/                     # Binaries managed by cosmovisor (Docker setup, or if you set it up).
+  └── config/
+      ├── app.toml                   # Application configuration (SDK, EVM, JSON-RPC).
+      ├── config.toml                # CometBFT configuration.
+      ├── client.toml                # Client (CLI) configuration.
+      ├── genesis.json               # The genesis file.
+      ├── node_key.json              # Private key to use for node authentication in the p2p protocol.
+      └── priv_validator_key.json    # Private key to use as a validator in the consensus protocol.
+```
+
+With the repository's Docker Compose setup, the node home is your host's `~/.steemvm` (override it with
+`STEEMVM_HOME`), bind-mounted into the container at `/root/.steemvm`.
+
+## Node Configuration
+
+`steemvmd init` generates two node configuration files inside `~/.steemvm/config`:
+
+- `config.toml`: configures CometBFT, see the [CometBFT documentation](https://docs.cometbft.com/v0.38/core/configuration).
+- `app.toml`: configures the application: state pruning, telemetry, the gRPC and REST servers, state sync, and the
+  `[evm]`, `[json-rpc]` and `[tls]` sections from cosmos/evm.
+
+Mainnet nodes don't keep the generated files. The canonical templates are
+[`Instructions/app.toml.example`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/Instructions/app.toml.example)
+and
+[`Instructions/config.toml.example`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/Instructions/config.toml.example).
+The Docker image copies them to `Instructions/app.toml` and `Instructions/config.toml` if those don't exist yet, and
+installs them (with `Instructions/client.toml` and `Instructions/genesis.json`) into a brand-new node home. Make
+your edits in `Instructions/`, so they survive a reset.
+
+### Settings SteemVM depends on
+
+| File | Setting | Value | Why |
+| --- | --- | --- | --- |
+| `app.toml` | `minimum-gas-prices` | `"1000000000asteem"` | 1 gwei, the chain's gas price floor. It is also the default that `steemvmd` writes to a new `app.toml`. |
+| `app.toml` | `[evm] evm-chain-id` | `81630` | The EVM chain ID. `steemvmd` refuses to start if it is set to any other value. |
+| `app.toml` | `[state-sync] snapshot-interval` | `1000` | Serve a state-sync snapshot every 1000 blocks (keeping 2) so new nodes can bootstrap. `0` turns serving off. |
+| `config.toml` | `[mempool] type` | `"app"` | The cosmos/evm EVM mempool replaces CometBFT's mempool. The node refuses to start with any other value. |
+| `config.toml` | `[consensus] timeout_commit` | `"6s"` | ~6 s blocks. |
+| `config.toml` | `[p2p] persistent_peers` | mainnet peers | Peers to connect to. `update_peers.sh` refreshes the list. |
+| `config.toml` | `[statesync] rpc_servers` | `https://rpc.steemvmscan.com:443,…` | Used only if you turn state sync on. |
+| `config.toml` | `db_backend` | `"goleveldb"` | See [Alternative databases](./alternative-dbs.md). |
+
+One example setting to tweak is `minimum-gas-prices` in `app.toml`. It is the lowest gas price your node accepts
+for a Cosmos transaction into its mempool, an anti-spam mechanism. Don't set it below the chain's floor. EVM
+transactions are priced by the [fee market](../modules/feemarket.md) instead, whose `min_gas_price` is also 1 gwei.
+
+```toml
+# The minimum gas prices a validator is willing to accept for processing a
+# transaction. A transaction's fees must meet the minimum of any denomination
+# specified in this config (e.g. 0.25token1;0.0001token2).
+minimum-gas-prices = "1000000000asteem"
+```
+
+### Pruning of State
+
+There are four strategies for pruning state. These strategies apply only to state and do not apply to block storage.
+To set pruning, adjust the `pruning` parameter in the `~/.steemvm/config/app.toml` file.
+The following pruning state settings are available:
+
+- `everything`: Keep only the 2 latest states, pruning every 10 blocks.
+- `nothing`: Save all states and delete nothing (archive node).
+- `default`: Keep the last 362880 states, pruning every 10 blocks.
+- `custom`: Specify pruning settings with the `pruning-keep-recent` and `pruning-interval` parameters.
+
+The SteemVM templates use `default`. A flag passed to `steemvmd start` (e.g. `--pruning everything`) overrides
+`app.toml`.
+
+:::warning
+**IMPORTANT**:
+When you are pruning state you will not be able to query the heights that are not in your store.
+:::
+
+## Client Configuration
+
+`steemvmd config` reads and edits the configuration files of the current home. View the client settings with:
+
+```bash
+steemvmd config view client
+broadcast-mode = "sync"
+chain-id = "SteemVM-Manaslu-81630"
+keyring-backend = "test"
+keyring-default-keyname = ""
+node = "tcp://localhost:26657"
+output = "text"
+```
+
+The output above is the
+[`Instructions/client.toml`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/Instructions/client.toml)
+that the Docker setup installs. A home you created yourself may have different values; check them before you sign.
+
+Set a single value with `steemvmd config set client <key> <value>`, for example the chain ID:
+
+```bash
+steemvmd config set client chain-id SteemVM-Manaslu-81630
+steemvmd config get client chain-id
+SteemVM-Manaslu-81630
+```
+
+The same command edits the node files: `steemvmd config set app <key> <value>` changes `app.toml`, and
+`steemvmd config set config <key> <value>` changes `config.toml`. Use dots for nested keys, e.g.
+`steemvmd config set app json-rpc.enable true`.
+
+Alternatively, edit `~/.steemvm/config/client.toml` directly:
+
+```toml
+# The network chain ID
+chain-id = "SteemVM-Manaslu-81630"
+# The keyring's backend, where the keys are stored (os|file|kwallet|pass|test|memory)
+keyring-backend = "test"
+# CLI output format (text|json)
+output = "text"
+# <host>:<port> to CometBFT RPC interface for this chain
+node = "tcp://localhost:26657"
+# Transaction broadcasting mode (sync|async)
+broadcast-mode = "sync"
+```
+
+:::warning
+The `test` keyring stores keys unencrypted in the node home (`~/.steemvm/keyring-test`). The SteemVM validator
+setup uses it because the node and the oracle run unattended. Keep the host locked down, back up the mnemonic, and
+keep only what the validator needs on that key. For a personal key, prefer `os` or `file`.
+:::
+
+## Running the JSON-RPC Server
+
+This section walks through the steps to enable the Ethereum JSON-RPC server.
+SteemVM supports JSON-RPC over HTTP (port `8545`) and WebSocket (port `8546`).
+
+:::tip
+**Important**: Some JSON-RPC methods need historical state. Methods that read old blocks or trace old transactions
+only work for heights your node still stores. See [Snapshots & Archives](/develop/api/snapshots-archives).
+:::
+
+### Enable Server
+
+The `[json-rpc]` section of the template has `enable = false`. The Docker image enables the server with start flags,
+which always win over `app.toml`:
+
+```bash
+steemvmd start \
+  --json-rpc.enable \
+  --json-rpc.address "0.0.0.0:8545" \
+  --json-rpc.ws-address "0.0.0.0:8546" \
+  --json-rpc.allow-insecure-unlock=false \
+  --json-rpc.api "eth,net,web3,txpool,debug" \
+  --json-rpc.enable-indexer
+```
+
+The repository's `docker-compose.yml` publishes ports `8545` and `8546` on `127.0.0.1` only. To serve them to the
+public, put a TLS-terminating reverse proxy in front of the local ports (`Instructions/nginx.conf` and section 12
+of the [validator guide](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/Instructions/README.md))
+rather than widening the bind.
+
+### Defining Namespaces
+
+The template enables the `eth`, `net` and `web3` namespaces. Add others in `app.toml`:
+
+```toml
+# API defines a list of JSON-RPC namespaces that should be enabled
+# Example: "eth,txpool,personal,net,debug,web3"
+api = "eth,net,web3,txpool,debug"
+```
+
+`allow-insecure-unlock` is `false` in the template, and `steemvmd` also turns it off by default when `app.toml`
+doesn't set it. Leave it off. Accounts are never unlocked on a SteemVM node: wallets sign transactions themselves.
+
+`enable-custom-js-tracers = false` blocks caller-supplied JavaScript tracers in `debug_trace*` calls (cosmos/evm
+v0.7.5 and later). Native tracers such as `callTracer` still work. Keep it `false` on any node that serves the public.
+
+### Set a Gas Cap
+
+`eth_call` and `eth_estimateGas` define a global gas cap over RPC for DoS protection. You can override the default
+gas cap value of 25,000,000 in `app.toml`:
+
+```toml
+# GasCap sets a cap on gas that can be used in eth_call/estimateGas (0=infinite). Default: 25,000,000.
+gas-cap = 25000000
+```
+
+### CORS
+
+If accessing the RPC from a browser, CORS will need to be enabled with the appropriate domain set. Otherwise,
+JavaScript calls are limited by the same-origin policy and requests will fail.
+
+For the REST API, CORS is set in the `[api]` section of `app.toml` (the SteemVM template enables it):
+
+```toml
+[api]
+
+# ...
+
+# EnableUnsafeCORS defines if CORS should be enabled (unsafe - use it at your own risk).
+enabled-unsafe-cors = true # default false
+```
+
+For JSON-RPC over WebSocket, the allowed origins are set with `ws-origins` in `[json-rpc]`
+(the template allows `127.0.0.1` and `localhost`).
+
+### Pruning
+
+For all methods to work correctly at every height, your node must be an archive node: it must store all historical
+state. Disable pruning in `app.toml`:
+
+```toml
+# default: the last 362880 states are kept, pruning at 10 block intervals
+# nothing: all historic states will be saved, nothing will be deleted (i.e. archiving node)
+# everything: 2 latest states will be kept; pruning at 10 block intervals.
+# custom: allow pruning options to be manually specified through 'pruning-keep-recent', and 'pruning-interval'
+pruning = "nothing"
+pruning-keep-recent = "0"
+pruning-interval = "0"
+```
+
+An archive node must replay from genesis. A node that started from a state-sync snapshot has no state before the
+snapshot height.
+
+### WebSocket Server
+
+WebSocket is a bidirectional transport protocol. A WebSocket connection is maintained by client and server until
+one of them explicitly ends it. Most modern browsers support WebSocket, so tooling is good.
+
+Because WebSocket is bidirectional, servers can push events to clients. That makes WebSocket a good choice for
+event subscriptions (`eth_subscribe`). Another benefit is that after the handshake, the overhead of individual
+messages is low, which suits a high number of requests. Set the WebSocket server address in `app.toml`:
+
+```toml
+# Address defines the EVM WebSocket server address to bind to.
+ws-address = "0.0.0.0:8546"
+```
+
+The public mainnet WebSocket endpoint is `wss://evm-ws.steemvmscan.com`. For heavy subscription use, run your own node.

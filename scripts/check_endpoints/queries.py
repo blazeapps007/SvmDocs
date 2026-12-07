@@ -17,7 +17,7 @@ def query_endpoint(ep: Endpoint) -> Union[bool, None]:
         return query_json_rpc(ep.address)
     elif ep.category == "Cosmos REST":
         return query_cosmos_rest(ep.address)
-    elif ep.category == "Tendermint RPC":
+    elif ep.category in ("CometBFT RPC", "Tendermint RPC"):
         return query_tendermint_rpc(ep.address)
     else:
         return None
@@ -58,11 +58,11 @@ def query_cosmos_rest(address: str) -> bool:
 
 def query_tendermint_rpc(address: str) -> bool:
     """
-    This method queries the latest block on the Tendermint RPC.
+    This method queries the latest block on the CometBFT (formerly Tendermint) RPC.
     """
     try:
         response = requests.get(f"{address}/block")
         return response.status_code == requests.codes.OK
     except Exception as e:
-        print(f"failed to query Tendermint RPC endpoint {address}: {e}")
+        print(f"failed to query CometBFT RPC endpoint {address}: {e}")
         return False

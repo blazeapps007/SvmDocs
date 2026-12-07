@@ -4,122 +4,108 @@ sidebar_position: 1
 
 # Overview
 
-Learn how to manage chain upgrades for full and validator nodes. There are 3 different categories for upgrades:
+Learn how to manage chain upgrades for SteemVM full and validator nodes. There are different categories of upgrades:
 
-- **Planned or Unplanned**: Chain upgrades can be scheduled at a given height through an upgrade proposal plan.
-- **Breaking or Non-breaking**: Upgrades can be API or State Machine breaking, which affects backwards compatibility.
-To address this, the application state or genesis file would need to be migrated in preparation for the upgrade.
-- **Data Reset Upgrades**: Some upgrades will need a full data reset in order to clean the state. This can sometimes
-occur in the case of a rollback or hard fork.
+- **Planned or Unplanned**: Chain upgrades can be scheduled at a given height through a governance software upgrade
+  proposal, or coordinated off-chain in an emergency.
+- **Breaking or Non-breaking**: Upgrades can be state-machine breaking, which means every validator must switch to
+  the new binary at the same height.
+- **Data Reset Upgrades**: Some upgrades move the network to a new chain and need a data reset. SteemVM mainnet
+  (`SteemVM-Manaslu-81630`) itself was launched fresh from genesis on v0.0.8.
 
-Additionally, validators can choose how to manage the upgrade according to their preferred option:
+Validators can also choose how to manage an upgrade:
 
-- **Automatic or Manual Upgrades**: Validator can run the `cosmovisor` process to automatically perform the upgrade
-or do it manually.
+- **Automatic or Manual Upgrades**: SteemVM nodes run under `cosmovisor`, which switches binaries by itself at the
+  upgrade height. Running without cosmovisor is possible but needs a manual binary swap at the exact height.
+
+:::tip
+**Using the Docker Compose setup?** Usually one command per upgrade is enough, from the repository root:
+
+```bash
+./update.sh
+```
+
+It stages the scheduled version for cosmovisor, moves your oracle client to the new release, and never resets or
+re-syncs your node. Coming from v0.0.8, switch branches with git first; see
+[Automated Upgrades](./automated-upgrades.md#upgrading-from-v008-to-v009).
+:::
 
 ## Planned Upgrades
 
-Planned upgrades are coordinated scheduled upgrades that use the [upgrade module](https://docs.cosmos.network/main/modules/upgrade)
-logic. This facilitates smoothly upgrading Evmos to a new (breaking) software version as it automatically handles
-the state migration for the new release.
+Planned upgrades are coordinated, scheduled upgrades that use the
+[upgrade module](https://docs.cosmos.network/sdk/v0.53/build/modules/upgrade). They upgrade SteemVM to a new (breaking)
+software version at a given height, and the new binary's upgrade handler migrates the state.
 
 ### Governance Proposal
 
-Governance Proposals are a mechanism for coordinating an upgrade at a given height or time using an
-[`SoftwareProposal`](https://docs.cosmos.network/main/modules/upgrade).
+A governance proposal with a `MsgSoftwareUpgrade` schedules a `Plan` with a **name** and a **height**. The name is the
+release version (for example `v0.0.9`) and must match three things exactly:
+
+- the upgrade handler registered in the new binary (`app/upgrades.go`);
+- the version the binary reports, fixed by the Makefile's `VERSION` (`steemvmd version` prints `0.0.9` for the plan
+  `v0.0.9`);
+- the cosmovisor slot the binary is staged in (`cosmovisor/upgrades/<name>/bin`).
 
 :::tip
 All governance proposals, including software upgrades, need to wait for the voting period to conclude before the
-upgrade can be executed. Consider this duration when submitting a software upgrade proposal.
+upgrade can be executed. On SteemVM the voting period is 2 days (1 day for an expedited proposal). The minimum deposit
+is 10 STEEM (50 STEEM expedited).
 :::
 
-If the proposal passes, the upgrade `Plan`, which targets a specific upgrade logic to migrate the state, is
-persisted to the blockchain state and scheduled at the given upgrade height. The upgrade can be delayed or
-expedited by updating the `Plan.Height` in a new proposal.
+If the proposal passes, the upgrade `Plan` is persisted to the chain state and scheduled at the given height. At that
+height every node running the old binary halts, and cosmovisor restarts it with the staged binary. The upgrade can be
+delayed or cancelled by a new proposal before the height.
+
+Check whether an upgrade is scheduled:
+
+```bash
+curl -s https://api.steemvmscan.com/cosmos/upgrade/v1beta1/current_plan
+```
 
 ### Hard Forks
 
-A special type of planned upgrades are [hard forks](./upgrades/hard-fork-upgrades). Hard Forks, as opposed to Governance
-Proposal, don't require waiting for the full voting
-period. This makes them ideal for coordinating security vulnerabilities and patches.
-
-The upgrade (fork) block height is set in the `BeginBlock` of the application (i.e before the transactions
-are processed for the block). Once the blockchain reaches that height, it automatically schedules an upgrade
-`Plan` for the same height and then triggers the upgrade process. After upgrading, the block operations
-(`BeginBlock`, transaction processing and state `Commit`) continue normally.
-
-:::tip
-In order to execute an upgrade hard fork, a [patch version](#patch-versions) needs to first be released with
-the `BeginBlock` upgrade scheduling logic. After a +2/3 of the validators upgrade to the new patch version,
-their nodes will automatically halt and upgrade the binary.
-:::
+SteemVM has no hard-fork upgrade mechanism (an upgrade scheduled in code rather than by governance). Every upgrade
+goes through governance. See [Hard Fork Upgrades](./hard-fork-upgrades.md) for the faster options.
 
 ## Unplanned Upgrades
 
 Unplanned upgrades are upgrades where all the validators need to gracefully halt and shut down their nodes at
-exactly the same point in the process. This can be done by setting the `--halt-height` flag when running the
-`evmosd start` command.
-
-If there are breaking changes during an unplanned upgrade (see below), validators will need to migrate the state
-and genesis before restarting their nodes.
+exactly the same point. This can be done by setting `halt-height` in `app.toml` (or the `--halt-height` flag). Such an
+upgrade has to be coordinated among the validators off-chain.
 
 :::tip
-The main consideration with unplanned upgrades is that the genesis state needs to be exported and the blockchain
-data needs to be [reset](#data-reset-upgrades). This mainly affects infrastructure providers, tools and clients
-like block explorers and clients, which have to use archival nodes to serve queries for the pre-upgrade heights.
+If an unplanned upgrade also changes the state in a way that requires a new genesis, the network moves to a new chain:
+the genesis state is exported, the chain data is reset, and every node starts from the new genesis. Explorers and other
+infrastructure then need archive nodes of the old chain to serve its history.
 :::
 
 ## Breaking and Non-Breaking Upgrades
 
-Upgrades can be categorized as breaking or non-breaking according to the Semantic versioning
-([Semver](https://semver.org/)) of the corresponding software [release version](https://github.com/evmos/evmos/releases)
-(*i.e* `vX.Y.Z`):
+SteemVM releases are numbered `vX.Y.Z` and live on `release/vX.Y.Z` branches of the
+[repository](https://github.com/blazeapps007/SteemVirtualMachine-EVM). Each release's upgrade is state-machine
+breaking and runs through a governance proposal at a fixed height.
 
-- **Major version (`X`)**: backward incompatible API and state machine breaking changes.
-- **Minor version (`Y`)**: new backward compatible features. These can be also be state machine breaking.
-- **Patch version (`Z`)**: backwards compatible bug fixes, small refactors and improvements.
-
-### Major Versions
-
-If the new version you are upgrading to has breaking changes, you will have to:
-
-1. Migrate genesis JSON
-2. Migrate application state
-3. Restart node
-
-This needs to be done to prevent [double signing or halting the chain during consensus](https://docs.tendermint.com/master/spec/consensus/signing.html#double-signing).
-
-To upgrade the genesis file, you can either fetch it from a trusted source or export it locally using the
-`evmosd export` command.
-
-### Minor Versions
-
-If the new version you are upgrading to has breaking changes, you will have to:
-
-1. Migrate the state (if applicable)
-2. Restart node
-
-### Patch Versions
-
-In order to update a patch:
-
-1. Stop Node
-2. Download new release binary manually
-3. Restart node
+- **Breaking releases** must be switched to at the upgrade height by every validator. A node that runs a newer binary
+  **before** the height halts with `BINARY UPDATED BEFORE TRIGGER`, and a node that stays on the old binary after the
+  height can't follow the chain.
+- **Non-breaking rebuilds** of the version a node already runs (for example a rebuilt image with patched OS packages)
+  can be applied at any time. `update.sh` refreshes the node image only in this case.
 
 ## Data Reset Upgrades
 
-Data Reset upgrades require node operators to fully reset the blockchain state and restart their nodes from a clean
-state, but using the same validator keys.
+Data reset upgrades require node operators to reset the blockchain state and restart their nodes from a clean
+state, but using the same validator keys. SteemVM did this once, when mainnet was launched fresh on v0.0.8. If a
+future release moves the network to a new chain, `update.sh` hands over to `./reset.sh`, which installs the new
+genesis, keeps your keys, address and `oracle/.env`, and rejoins you as a validator.
 
 ## Automatic or Manual Upgrades
 
-With every new software release, we strongly recommend full nodes and validator operators to perform a software upgrade.
+With every new software release, we strongly recommend full nodes and validator operators to upgrade.
 
 You can upgrade your node by either:
 
-- [automatically](./upgrades/automated-upgrades) bumping the software version
-and restart the node once the upgrade occurs, or
-- download the new binary and perform a [manual upgrade](./upgrades/manual-upgrades)
+- letting cosmovisor switch to a staged binary at the upgrade height (`./update.sh` stages it for you). See
+  [Automated Upgrades](./automated-upgrades.md); or
+- swapping the binary yourself when the node halts. See [Manual Upgrades](./manual-upgrades.md).
 
-Follow the links in the options above to learn how to upgrade your node according to your preferred option.
+The upgrades so far are listed in [List of Upgrades](./list-of-upgrades.md).

@@ -7,72 +7,83 @@ sidebar_position: 3
 import ProjectValue from '@site/src/components/ProjectValue';
 import Highlighter from '@site/src/components/Highlighter';
 
-A chain ID is a unique identifier that represents a blockchain network. We use it to distinguish different blockchain
-networks from each other and to ensure that transactions and messages are sent to the correct network. Evmos network
-follows the format of `identifier_EIP155-version` format.
+A chain ID is a unique identifier that represents a blockchain network. It distinguishes networks from each other and
+makes sure transactions and messages are sent to, and only valid on, the correct network.
+SteemVM has **two** chain IDs, because it is both a Cosmos chain and an Ethereum-compatible chain:
+
+| | Value | Used by |
+| --- | --- | --- |
+| Cosmos chain ID | <Highlighter keyword="cosmos_chain_id" /> | CometBFT, the Cosmos SDK, `steemvmd` (`--chain-id`), Keplr, Cosmos transactions' signatures |
+| EVM chain ID (EIP-155) | <Highlighter keyword="chain_id" /> (<ProjectValue keyword="chain_id_hex" />) | MetaMask and other Ethereum wallets, `eth_chainId`, Ethereum transactions' signatures |
 
 ## Official Chain IDs
 
-:::tip
-**NOTE**: The latest Chain ID (i.e highest Version Number) is the latest version of the software and mainnet. Also note, that the following upgrades technically did not require a Chain ID change:
-
-* `evmos_9001-1`	-> `evmos_9001-2`
-* `evmos_9000-3` -> `evmos_9000-4`
-:::
-
 ### Mainnet
 
-| Name                                            | Chain ID                                      | Identifier | EIP-155 Number                         | Version Number                              | Active |
-| ----------------------------------------------- | --------------------------------------------- | ---------- | ------------------------------------- | ------------------------------------------- | -------|
-| Evmos <ProjectValue keyword="version_number" /> |  <Highlighter pretext="evmos_" keyword="chain_id" postText="-2" /> | `evmos`    | <Highlighter keyword="chain_id" /> |  <Highlighter keyword="version_number" /> | ✅ |
-| Evmos 1                                         | <Highlighter pretext="evmos_" keyword="chain_id" postText="-1" />  | `evmos`    | <Highlighter keyword="chain_id" /> | `1`                                         | 🚫 |
+| Name | Cosmos Chain ID | EVM Chain ID | Active |
+| ---- | --------------- | ------------ | ------ |
+| <ProjectValue keyword="name" /> Mainnet | <Highlighter keyword="cosmos_chain_id" /> | <Highlighter keyword="chain_id" /> | Yes |
+
+Mainnet launched from genesis on release <ProjectValue keyword="mainnet_version" />. Upgrades are done in place
+through governance and cosmovisor, so the chain IDs do not change with a software upgrade.
 
 ### Testnet
 
-| Name                              | Chain ID                                              | Identifier | EIP-155 Number                                 | Version Number                                      | Active |
-| --------------------------------- | ----------------------------------------------------- | ---------- | --------------------------------------------- | --------------------------------------------------- | ------- |
-| Evmos Public Testnet              |  <Highlighter pretext="evmos_" keyword="testnet_chain_id" postText="-4" /> | `evmos`    |  <Highlighter keyword="testnet_chain_id" /> |  <Highlighter keyword="testnet_version_number" /> | ✅ |
-| Evmos Public Testnet              | <Highlighter pretext="evmos_" keyword="testnet_chain_id" postText="-3" /> | `evmos`    |  <Highlighter keyword="testnet_chain_id" /> | `3`                                                 | 🚫 |
-| Olympus Mons Incentivized Testnet | <Highlighter pretext="evmos_" keyword="testnet_chain_id" postText="-2" /> | `evmos`    |  <Highlighter keyword="testnet_chain_id" /> | `2`                                                 | 🚫 |
-| Arsia Mons Testnet                | <Highlighter pretext="evmos_" keyword="testnet_chain_id" postText="-1" /> | `evmos`    |  <Highlighter keyword="testnet_chain_id" /> | `1`                                                 | 🚫 |
+SteemVM has no public testnet at this time. See [local network](/develop/testnet) for running your own chain.
 
-:::tip
-You can also look up the [EIP-155](https://github.com/ethereum/EIPs/blob/master/EIPS/eip-155.md) `Chain ID` by referring
-to [chainlist.org](https://chainlist.org/).
+:::warning
+A local `steemvmd` chain reports the **same EVM chain ID, <ProjectValue keyword="chain_id" />, as mainnet**:
+the EVM chain ID is a constant in the binary, not something you choose for your chain.
+An Ethereum transaction signed on a local chain is therefore also valid on mainnet if the account and nonce match.
+Never use a key that holds mainnet funds on a local or test chain.
 :::
 
-![chainlist.org website](/img/chainlist.png)
-
-## The Chain Identifier
-
-Every chain must have a unique identifier or `chain-id`. Tendermint requires each application to
-define its own `chain-id` in the [genesis.json fields](https://docs.tendermint.com/master/spec/core/genesis.html#genesis-fields).
- However, to comply with both EIP-155 and Cosmos standard for chain upgrades, Evmos-compatible chains must implement
-  a special structure for their chain identifiers.
-
-## Structure
-
-The Evmos Chain ID contains 3 main components
-
-- **Identifier**: Unstructured string that defines the name of the application.
-- **EIP-155 Number**: Immutable [EIP-155](https://github.com/ethereum/EIPs/blob/master/EIPS/eip-155.md) `CHAIN_ID` that
- defines the replay attack protection number.
-- **Version Number**: Is the version number (always positive) that the chain is currently running.
-This number **MUST** be incremented every time the chain is upgraded or forked to avoid network or consensus errors.
-
-### Format
-
-The format for specifying and Evmos compatible chain-id in genesis is the following:
+You can check both values against the live chain:
 
 ```bash
-{identifier}_{EIP155}-{version}
+# EVM chain ID (returns 0x13ede)
+curl -s -X POST -H "Content-Type: application/json" \
+  --data '{"jsonrpc":"2.0","method":"eth_chainId","params":[],"id":1}' \
+  https://evm.steemvmscan.com
+
+# Cosmos chain ID (node_info.network)
+curl -s https://rpc.steemvmscan.com/status
 ```
 
-The following table provides an example where the second row corresponds to an upgrade from the first one:
+## The Cosmos Chain Identifier
 
-| ChainID        | Identifier | EIP-155 Number | Version Number |
-| -------------- | ---------- | ------------- | -------------- |
-| `evmos_9000-1` | evmos      | 9000          | 1              |
-| `evmos_9000-2` | evmos      | 9000          | 2              |
-| `...`          | ...        | ...           | ...            |
-| `evmos_9000-N` | evmos      | 9000          | N              |
+CometBFT requires every chain to define its own `chain-id` in the
+[genesis file](https://docs.cometbft.com/v0.38/spec/core/genesis). Every Cosmos transaction signs over it,
+so a Cosmos transaction for SteemVM is not valid on any other chain.
+SteemVM's is <Highlighter keyword="cosmos_chain_id" />, and every `steemvmd tx` command needs it
+(`--chain-id <ProjectValue keyword="cosmos_chain_id" />`, or set it once in the node's `client.toml`).
+
+## The EVM Chain Identifier
+
+[EIP-155](https://github.com/ethereum/EIPs/blob/master/EIPS/eip-155.md) adds the chain ID to the data an Ethereum
+transaction signs, which protects against replaying a transaction on another network
+(see [Replay Protection](./replay-protection.md)). SteemVM's EVM chain ID is
+<Highlighter keyword="chain_id" /> (<ProjectValue keyword="chain_id_hex" /> in hex).
+
+### Why the two IDs are independent
+
+Ethermint-based chains derive the EVM chain ID from a Cosmos chain ID written as `{identifier}_{EIP155}-{version}`.
+**SteemVM does not use that format.** Its Cosmos chain ID, <ProjectValue keyword="cosmos_chain_id" />, is a free-form
+name, and the EVM chain ID is a fixed constant in the binary
+([`app/evm.go`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/app/evm.go),
+`EVMChainID = 81630`), whatever the Cosmos chain ID is.
+
+The node's JSON-RPC server reads the EVM chain ID from `app.toml`:
+
+```toml
+[evm]
+  evm-chain-id = 81630
+```
+
+`steemvmd` writes 81630 there by default and refuses to start if `app.toml` sets a different non-zero value,
+because wallets would then get "incorrect chain-id" errors.
+
+:::note
+IBC parses a Cosmos chain ID that ends in `-<number>` as `{name}-{revision}`. That is why IBC queries on SteemVM
+report a revision number of `81630`. It has no effect on accounts or transactions.
+:::

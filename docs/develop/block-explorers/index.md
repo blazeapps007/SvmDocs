@@ -2,33 +2,35 @@
 
 Blockchain explorers allow users to query the blockchain for data.
 Explorers are often compared to search engines for the blockchain.
-By using an explorer, users can search and track balances, transactions, contracts, and other broadcast data to the blockchain.
+By using an explorer, users can search and track balances, transactions, contracts, and other data broadcast to the
+blockchain.
 
-Evmos offers two types block explorers: an EVM explorer and a Cosmos explorer.
-Each explorer queries data respective to their environment with the EVM explorers querying Ethereum-formatted data
-(blocks, transactions, accounts, smart contracts, etc) and the Cosmos explorers querying Cosmos-formatted data
-(Cosmos and IBC transactions, blocks, accounts, module data, etc).
+SteemVM has two block explorers: an EVM explorer and a Cosmos explorer.
+Each explorer shows data from its own environment: the EVM explorer shows Ethereum-formatted data
+(blocks, transactions, accounts, smart contracts, tokens, etc.) and the Cosmos explorer shows Cosmos-formatted data
+(Cosmos transactions such as staking, governance and bridge messages, blocks, accounts, module data, etc.).
+
+Because SteemVM accounts use `eth_secp256k1` keys, the same account has a `0x…` address (EVM explorer) and a
+`steem1…` address (Cosmos explorer). Both are encodings of the same 20 bytes.
 
 ## List of Block Explorers
 
-Below is a list of public block explorers that support Evmos Mainnet and Testnet:
+Below are the public block explorers for SteemVM mainnet, both run by the SteemVM team:
 
 ### Mainnet
 
-| Service    | Support        | URL                                                    | Contract Verification            |
-| ---------- | -------------- | ------------------------------------------------------ | -------------------------------- |
-| Mintscan   | `cosmos` `evm` | [mintscan.io/evmos](https://www.mintscan.io/evmos)     | Yes but requires form submission |
-| Escan      | `cosmos` `evm` | [escan.live](https://escan.live)                       | Permissionless                   |
-| BigDipper  | `cosmos`       | [evmos.bigdipper.live/](https://evmos.bigdipper.live/) | No                               |
-| ATOMScan   | `cosmos`       | [atomscan.com/evmos](https://atomscan.com/evmos)       | No                               |
-| NGExplorer | `cosmos`       | [evmos.explorers.guru](https://evmos.explorers.guru)   | No                               |
+| Service       | Support  | URL                                                          | Contract Verification |
+| ------------- | -------- | ------------------------------------------------------------ | --------------------- |
+| SVM EVM Scan  | `evm`    | [evmscan.steemvmscan.com](https://evmscan.steemvmscan.com)   | Permissionless ([how to](/develop/tools/contract-verifications)) |
+| SVM Scan      | `cosmos` | [steemvmscan.com](https://steemvmscan.com)                   | Not applicable        |
+
+The EVM explorer is a Blockscout instance. Besides the web UI it serves an Etherscan-compatible API at
+`https://evmscan.steemvmscan.com/api`, which is what contract verification plugins and many indexing tools use (see
+[Graphs Indexers](/develop/graphs-indexers)).
+
+For network-wide figures such as the STEEM and SBD supply, the `svm.bank` reserves on Steem and bridge activity, see
+the project site [SvmApp](https://svmapp.com).
 
 ### Testnet
 
-| Service    | Support        | URL                                                                            |
-| ---------- | -------------- | ------------------------------------------------------------------------------ |
-| Escan      | `cosmos` `evm` | [testnet.escan.live](https://testnet.escan.live)                               |
-| Mintscan   | `cosmos` `evm` | [testnet.mintscan.io/evmos-testnet](https://testnet.mintscan.io/evmos-testnet) |
-| BigDipper  | `cosmos`       | [testnet.bigdipper.live](https://testnet.evmos.bigdipper.live/)                |
-| Blockscout | `evm`          | [evm.evmos.dev](https://evm.evmos.dev/)                                        |
-| NGExplorer | `cosmos`       | [testnet.evmos.explorers.guru](https://testnet.evmos.explorers.guru)           |
+SteemVM has no public testnet, so there is no testnet explorer. See [Testnet](/develop/testnet) for local networks.

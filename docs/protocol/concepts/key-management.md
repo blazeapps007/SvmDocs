@@ -4,159 +4,151 @@ sidebar_position: 6
 
 # Key Management
 
-A mnemonic phrase, also known as a seed phrase, is a set of words used to recover or restore a cryptocurrency wallet.
-It acts as a backup to access your digital assets in case you lose access to the original wallet. The phrase is
-typically a series of 12-24 words that are generated when you create a wallet, and it should be kept secure and
- private.
+A mnemonic phrase, also known as a seed phrase, is a set of words used to recover or restore a crypto wallet.
+It acts as a backup of your keys in case you lose access to the original wallet. The phrase is typically
+12 or 24 words generated when you create a wallet, and it must be kept secure and private.
 
-The importance of mnemonic phrases lies in the fact that cryptocurrencies are stored in a decentralized manner,
-meaning that there is no central authority or institution that holds or controls your funds. This means that if
-you lose access to your wallet (e.g. forget your password, lose your device), you will not be able to recover
-your funds without the mnemonic phrase.
+Blockchains have no central authority that can restore your funds. If you lose access to your wallet
+(you forget your password, lose your device, or your server is wiped) and you don't have the mnemonic phrase,
+your funds are gone.
 
-Therefore, it is crucial to store your mnemonic phrase in a safe and secure place, such as a physical paper or
-a secure digital file. Additionally, it is recommended to make multiple copies and store them in different
-locations, so that you can access your funds in case of any emergency.
+Store your mnemonic phrase in a safe place, such as on paper or in a secure, encrypted digital store.
+Keep copies in different locations so that you can recover your funds in an emergency.
 
 :::note
 **Mnemonic Phrase vs Private Key**
-A seed phrase, also known as a recovery phrase or backup phrase, is a sequence of words used to generate a private
-key. It is typically a set of 12 or 24 words, and it's used to recover or restore access to a cryptocurrency wallet
-in case the original private key is lost or damaged. A seed phrase can be used to generate multiple private keys,
-which can be used to access multiple cryptocurrency addresses and balances.
 
-On the other hand, a private key is a long string of characters that is used to sign transactions and provide access
-to your cryptocurrency funds. The private key is generated from the seed phrase and is unique to each cryptocurrency
-address. It is used to create digital signatures for transactions, which ensure that the transaction is legitimate
-and has been authorized by the rightful owner of the funds.
+A mnemonic phrase generates private keys. One phrase can derive many private keys (one per HD path), each with its
+own address and balance.
 
-In conclusion, the security of your private keys and mnemonic phrase is of utmost importance. If your private keys
- are compromised, it can put all associated accounts at risk. However, the loss of your mnemonic phrase can have
- even more severe consequences as it is used to generate multiple private keys. Therefore, it is crucial to take
-  proper measures to safeguard both your private keys and mnemonic phrase to avoid any catastrophic loss.
+A private key is the secret that signs transactions for one address. It is derived from the mnemonic phrase and
+is unique to each address.
 
+If a private key leaks, its account is at risk. If a mnemonic phrase leaks, every account derived from it is at risk.
+Protect both.
 :::
 
-## Mnemonics from the Evmos CLI
+## SteemVM keys and Steem keys
+
+A SteemVM account key is an `eth_secp256k1` key (see [Accounts](./accounts.md)). Because SteemVM uses Ethereum's
+coin type 60, the same mnemonic opens the same account in MetaMask and in `steemvmd`.
+
+Your **Steem** account's keys (owner, active, posting, memo) are separate keys on a separate blockchain.
+SteemVM never needs your Steem owner or posting key. Validators give their oracle client only their Steem
+**active** key, which the oracle needs to sign for the `svm.bank` multisig; the client refuses to start with an
+owner key, posting key or master password. See [Run the oracle client](/validate/oracle).
+
+## Mnemonics from the SteemVM CLI
 
 :::note
-Before proceeding with the CLI, please insure you have `evmosd` installed. Installation instruction are located [here](./../../protocol/evmos-cli/single-node).
+Before proceeding, make sure you have `steemvmd` installed, or run the commands inside the node container
+(`docker exec -it steemvm-node /root/go/bin/steemvmd …`). See the [SteemVM CLI](/protocol/steemvmd-cli).
 :::
 
-When you create a new key, you'll receive a mnemonic phrase that can be used to restore that key. Backup the mnemonic phrase:
+When you create a new key, `steemvmd` prints a mnemonic phrase that can restore it. Back it up:
 
 ```bash
-evmosd keys add dev0
-{
-  "name": "dev0",
-  "type": "local",
-  "address": "evmos1n253dl2tgyhxjm592p580c38r4dn8023ctv28d",
-  "pubkey": '{"@type":"/ethermint.crypto.v1.ethsecp256k1.PubKey","key":"ArJhve4v5HkLm+F7ViASU/rAGx7YrwU4+XKV2MNJt+Cq"}',
-  "mnemonic": ""
-}
+$ steemvmd keys add dev0
+- address: steem1f6kjcv7ealkvjthrztxsn0ymasxynr2fx2uexl
+  name: dev0
+  pubkey: '{"@type":"/cosmos.evm.crypto.v1.ethsecp256k1.PubKey","key":"A5b1m8zdoS4xCrxm0GFaXYsxgyzCklj8GCeuT8WJrOpV"}'
+  type: local
+
 
 **Important** write this mnemonic phrase in a safe place.
 It is the only way to recover your account if you ever forget your password.
 
-# <24 word mnemonic phrase>
+<24 word mnemonic phrase>
 ```
 
 To restore the key:
 
 ```bash
-$ evmosd keys add dev0-restored --recover
+$ steemvmd keys add dev0-restored --recover
 > Enter your bip39 mnemonic
-banner genuine height east ghost oak toward reflect asset marble else explain foster car nest make van divide twice culture announce shuffle net peanut
-{
-  "name": "dev0-restored",
-  "type": "local",
-  "address": "evmos1n253dl2tgyhxjm592p580c38r4dn8023ctv28d",
-  "pubkey": '{"@type":"/ethermint.crypto.v1.ethsecp256k1.PubKey","key":"ArJhve4v5HkLm+F7ViASU/rAGx7YrwU4+XKV2MNJt+Cq"}'
-}
+<24 word mnemonic phrase>
+- address: steem1f6kjcv7ealkvjthrztxsn0ymasxynr2fx2uexl
+  name: dev0-restored
+  ...
 ```
+
+Use `--source <file>` to read the mnemonic from a file instead of typing it,
+and `--no-backup` to not print the mnemonic (for example when others can see your screen).
 
 ## Export Key
 
-### Tendermint-Formatted Private Keys
+### Armored (encrypted) private keys
 
-To backup this type of key without the mnemonic phrase, do the following:
+To back up a key without its mnemonic phrase, export it as an encrypted, ASCII-armored private key.
+You choose a passphrase that encrypts the export:
 
 ```bash
-evmosd keys export dev0
-Enter passphrase to decrypt your key:
+$ steemvmd keys export dev0
 Enter passphrase to encrypt the exported key:
 -----BEGIN TENDERMINT PRIVATE KEY-----
-kdf: bcrypt
-salt: 14559BB13D881A86E0F4D3872B8B2C82
-type: secp256k1
+kdf: argon2
+salt: 0DC136FB27F4AC42CE5DBDB78B85B1F9
+type: eth_secp256k1
 
-# <Tendermint private key>
+<encrypted private key>
 -----END TENDERMINT PRIVATE KEY-----
-
-$ echo "\
------BEGIN TENDERMINT PRIVATE KEY-----
-kdf: bcrypt
-salt: 14559BB13D881A86E0F4D3872B8B2C82
-type: secp256k1
-
-# <Tendermint private key>
------END TENDERMINT PRIVATE KEY-----" > dev0.export
 ```
 
-### Ethereum-Formatted Private Keys
+Save the whole block, including the `BEGIN`/`END` lines, to a file such as `dev0.export`.
+
+### Ethereum-formatted private keys
 
 :::tip
-**Note**: These types of keys are MetaMask-compatible.
+**Note**: These keys are MetaMask-compatible. You can import the hex private key into MetaMask
+("Import account" → "Private Key").
 :::
 
-To backup this type of key without the mnemonic phrase, do the following:
-
 ```bash
-evmosd keys unsafe-export-eth-key dev0 > dev0.export
-**WARNING** this is an unsafe way to export your unencrypted private key, are you sure? [y/N]: y
-Enter keyring passphrase:
+steemvmd keys unsafe-export-eth-key dev0
 ```
+
+This prints the **unencrypted** hex private key. Anyone who sees it controls the account, so don't paste it into
+chats, issue trackers or shell history you share. Validators use this command once, to give their oracle client
+its signing key (`ORACLE_PRIVATE_KEY` in `oracle/.env`).
 
 ## Import Key
 
-### Tendermint-Formatted Private Keys
+### Armored (encrypted) private keys
 
 ```bash
-$ evmosd keys import dev0-imported ./dev0.export
+$ steemvmd keys import dev0-imported ./dev0.export
 Enter passphrase to decrypt your key:
 ```
 
-### Ethereum-Formatted Private Keys
+### Ethereum-formatted private keys
 
+```bash
+steemvmd keys unsafe-import-eth-key dev0-imported <hex-private-key>
 ```
-$ evmosd keys unsafe-import-eth-key dev0-imported ./dev0.export
-Enter passphrase to encrypt your key:
-```
+
+The private key is a command-line argument, so it can end up in your shell history. Clear it afterwards.
 
 ### Verification
 
-Verify that your key has been restored using the following command:
+Verify that your key has been restored:
 
 ```bash
-$ evmosd keys list
-[
-  {
-    "name": "dev0-imported",
-    "type": "local",
-    "address": "evmos1n253dl2tgyhxjm592p580c38r4dn8023ctv28d",
-    "pubkey": '{"@type":"/ethermint.crypto.v1.ethsecp256k1.PubKey","key":"ArJhve4v5HkLm+F7ViASU/rAGx7YrwU4+XKV2MNJt+Cq"}'
-  },
-  {
-    "name": "dev0-restored",
-    "type": "local",
-    "address": "evmos1n253dl2tgyhxjm592p580c38r4dn8023ctv28d",
-    "pubkey": '{"@type":"/ethermint.crypto.v1.ethsecp256k1.PubKey","key":"ArJhve4v5HkLm+F7ViASU/rAGx7YrwU4+XKV2MNJt+Cq"}'
-  },
-  {
-    "name": "dev0",
-    "type": "local",
-    "address": "evmos1n253dl2tgyhxjm592p580c38r4dn8023ctv28d",
-    "pubkey": '{"@type":"/ethermint.crypto.v1.ethsecp256k1.PubKey","key":"ArJhve4v5HkLm+F7ViASU/rAGx7YrwU4+XKV2MNJt+Cq"}'
-  }
-]
+$ steemvmd keys list
+- address: steem1f6kjcv7ealkvjthrztxsn0ymasxynr2fx2uexl
+  name: dev0
+  pubkey: '{"@type":"/cosmos.evm.crypto.v1.ethsecp256k1.PubKey","key":"A5b1m8zdoS4xCrxm0GFaXYsxgyzCklj8GCeuT8WJrOpV"}'
+  type: local
+- address: steem1f6kjcv7ealkvjthrztxsn0ymasxynr2fx2uexl
+  name: dev0-imported
+  pubkey: '{"@type":"/cosmos.evm.crypto.v1.ethsecp256k1.PubKey","key":"A5b1m8zdoS4xCrxm0GFaXYsxgyzCklj8GCeuT8WJrOpV"}'
+  type: local
 ```
+
+The same mnemonic or private key always gives the same address.
+
+## The validator's consensus key
+
+A validator also has an `ed25519` **consensus key** in `~/.steemvm/config/priv_validator_key.json`, which signs
+blocks. It is not in the keyring and has no mnemonic: back the file up yourself, keep it secret, and never run two
+nodes with the same file at the same time (that is double signing, which is slashed by 5%).
+See the [validator security checklist](/validate/security/validator-security-checklist).

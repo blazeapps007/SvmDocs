@@ -1,61 +1,141 @@
 # Oracles
 
-Evmos supports several oracle providers to enable smart contracts to access
-off-chain data and interact with the real world (e.g. price feeds or
-randomness). These oracles serve as a bridge between the decentralized,
-trustless environment of blockchain and the centralized, traditional internet.
+An oracle is a piece of software that retrieves data from external sources and feeds it into smart contracts on the
+blockchain. This enables smart contracts to respond to real-world events, trigger automated actions, and execute their
+intended functions, e.g. pricing an asset in US dollars.
 
-An oracle is a piece of software that retrieves data from external sources and feeds it into smart contracts on the blockchain.
-This enables smart contracts to respond to real-world events, trigger automated actions, and execute their intended functions.
+SteemVM has a price oracle built into the chain itself: the `oracledata` module (`x/oracle/data`). SteemVM's
+validators feed it Steem-related prices with a commit-reveal vote, and any contract can read the result from the
+`oracledata` precompile. No third-party oracle network is documented for SteemVM at this time.
 
-## List of Oracles
+## The SteemVM price feed
 
-### Mainnet
+### Pairs
 
-| Service      | Description                                                                                                                                                                                                                                                                                                                                      | Links & Features                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **[Pyth](https://docs.pyth.network/)**     | Leverages over [70 first-party publishers](https://pyth.network/publishers) to publish financial market data to numerous blockchains. They provide data feeds to various assets classes, such as [US equities, commodities, and cryptocurrencies](https://pyth.network/price-feeds/).                                                            | <ul><li>[Developer Docs](https://docs.pyth.network/)</li><li>[Pyth Client for Linux](https://github.com/pyth-network/pyth-client)</li><li>[Pyth TS client NPM](https://www.npmjs.com/package/@pythnetwork/client)</li><li>Find audit reports [here](https://github.com/pyth-network/audit-reports)</li></ul>                                                                                                                                                                                                                                                                                                                                                                                                    |
-| **[Adrastia](https://docs.adrastia.io/)** | Provides a decentralized and permissionless oracle network that is secure, reliable, and easy to use. It uses [three types of contracts](https://docs.adrastia.io/structure/contracts) to provide secure data feeds: Accumulators, Intermediate oracles & Aggregator oracles                                                                     | <ul><li>Evmos data and contract address can be found [here](https://docs.adrastia.io/deployments/evmos)</li></ul>                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| **[DIA](https://docs.diadata.org/introduction/readme)**      | Enables the sourcing, validation and sharing of transparent and verified data feeds for traditional and digital financial applications. DIA’s institutional-grade data feeds cover asset prices, metaverse data, lending rates and more. Data is directly sourced from a broad array of on-chain and off-chain sources at individual trade-level | <ul><li>DIA feeds are fully customizable with regards to the mix of sources and methodologies, resulting in tailor-made, high resilience feeds</li><li>[Evmos](https://docs.diadata.org/documentation/oracle-documentation/deployed-contracts#evmos) Mainnet and Testnet contracts available for use. Update frequency is 2 hrs.</li><li>[Link to DIA's API](https://docs.diadata.org/products/token-price-feeds/access-api-endpoints/api-endpoints)</li><li>DIA has a [custom feed builder](https://app.diadata.org/feed-builder) and the supported token pairs are located [here](https://docs.diadata.org/documentation/oracle-documentation/deployed-contracts#evmos)</li><li>the [DIA team Discord](https://go.diadata.org/dev-discord)</li></ul>    |
-| **[Redstone](https://docs.redstone.finance/docs/introduction)** | Offers a radically different design of Oracles catering for the needs of modern Defi protocols                                                                                                                                                                                                                                                   | <ul><li>Data providers can avoid the requirement of continuous on-chain data delivery</li><li>Allow end users to self-deliver signed Oracle data on-chain</li><li>Use the decentralized Streamr network to deliver signed oracle data to the end users</li><li>Use token incentives to motivate data providers to maintain data integrity and uninterrupted service</li><li>Leverage the Arweave blockchain as a cheap and permanent storage for archiving Oracle data and maintaining data providers' accountability</li><li>Examples of Redstone EVM Connector can be found [here](https://github.com/redstone-finance/redstone-evm-connector-examples/blob/main/contracts/example-custom-urls.sol)</li></ul> |
-| **[SEDA Network](https://docs.seda.xyz/seda-network/introduction/the-oracle-problem)**     | A multi-chain-native data transmission protocol built on an entirely decentralized foundation. The SEDA network is a Proof-of-Stake on-chain data provision solution that allows anyone to provide and access high-quality data on all blockchain networks                                                                                       | <ul><li>[SEDA Chain](https://github.com/sedaprotocol/seda-chain)</li></ul>                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Pair                 | Meaning                                         | Source used by the validators' oracle clients                  |
+| -------------------- | ----------------------------------------------- | -------------------------------------------------------------- |
+| `STEEM/USD_External` | STEEM price in USD                              | CoinMarketCap or CoinGecko (each validator chooses)            |
+| `SBD/USD_External`   | SBD price in USD                                | CoinMarketCap or CoinGecko (each validator chooses)            |
+| `STEEM/SBD_Internal` | STEEM price in SBD on Steem's internal market   | Steem `condenser_api.get_ticker` (latest trade)                |
+| `Price_Feed`         | Steem's witness median feed price               | Steem `condenser_api.get_feed_history` (`current_median_history`) |
+
+The list of voted pairs is the module's `whitelist` parameter.
+
+### How the rates are set
+
+- **Vote period:** `vote_period` is 600 blocks, about one hour.
+- **Commit-reveal:** in one vote period each bonded validator commits a hash of its prices (a prevote); in the next
+  period it reveals the prices and the salt. A reveal that doesn't match its commit, or comes late, is discarded.
+  This stops validators from copying each other's prices.
+- **Tally:** at the end of each vote period the chain computes, for every pair, the median of the revealed prices
+  weighted by each validator's bonded stake. The rate is only updated if the votes for that pair represent at least
+  `vote_threshold` (50%) of the bonded stake; otherwise the previous rate stays in place.
+- **Accountability:** validators whose price is within `reward_band` (2%) of the median have done their price duty.
+  Missed or out-of-band votes count as misses in SteemVM's oracle slashing engine (`x/oracle`), together with missed
+  bridge attestations. See the [oracle module](/protocol/modules/oracle).
+
+Because the rate is refreshed once per vote period, a price can be up to one to two hours old. Always check the update
+time before you rely on a price.
+
+## Reading prices from a contract
+
+The `oracledata` precompile lives at `0x0000000000000000000000000000000000000902`. It is read-only. Its interface is
+[`IOracleData.sol`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/precompiles/oracledata/IOracleData.sol):
+
+```solidity
+interface IOracleData {
+    function getPrice(string memory pair)
+        external view
+        returns (uint256 rate, uint256 updateEpoch, uint256 updateTime);
+
+    function getPrices()
+        external view
+        returns (string[] memory pairs, uint256[] memory rates, uint256[] memory updateTimes);
+}
+```
+
+- `rate` is fixed-point with 18 decimals: a rate of 1.5 is `1500000000000000000`, so `rate / 1e18` is the human value.
+- `updateEpoch` is the vote period the rate was set in (block height divided by `vote_period`), and `updateTime` is
+  the block time (unix seconds).
+- An unknown pair, or one that has never finalized, returns all zeros instead of reverting. No real rate is 0, so
+  check `rate != 0`.
+
+Example: read STEEM/USD and reject stale prices.
+
+```solidity
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.18;
+
+import "./IOracleData.sol";
+
+contract SteemPrice {
+    uint256 public constant MAX_AGE = 2 hours;
+
+    function steemUsd() external view returns (uint256 rate) {
+        uint256 updateTime;
+        (rate, , updateTime) = ORACLEDATA_CONTRACT.getPrice("STEEM/USD_External");
+        require(rate != 0, "no STEEM/USD price");
+        require(block.timestamp - updateTime <= MAX_AGE, "stale STEEM/USD price");
+    }
+}
+```
+
+`ORACLEDATA_CONTRACT` is declared in `IOracleData.sol`. See the
+[oracledata precompile](/develop/smart-contracts/precompiles/oracledata) page for more.
+
+## Reading prices off-chain
+
+The same rates are available over the Cosmos REST API and the CLI:
+
+```bash
+# all finalized rates
+curl https://api.steemvmscan.com/steemvm/oracle/data/v1/exchange_rates
+
+# one pair
+curl https://api.steemvmscan.com/steemvm/oracle/data/v1/exchange_rate/Price_Feed
+
+# module parameters (vote period, threshold, bands, whitelist)
+curl https://api.steemvmscan.com/steemvm/oracle/data/v1/params
+
+# CLI
+steemvmd query oracledata exchange-rates --node https://rpc.steemvmscan.com:443
+```
+
+:::note
+The `oracledata` price feed is for applications. The STEEM and SBD bridge does not use it: bridging always mints and
+burns 1:1.
+:::
 
 ## How do Oracles work?
 
-``` sql
-   +------------+         +------------+         +-------------+
-   | External   |         |   Oracle   |         |  Smart      |
-   | Data Source|         | Service    |         | Contract    |
-   +------------+         +------------+         +-------------+
-        |                       |                       |
-        |  API Call             |                       |
-        |---------------------> |                       |
-        |                       |    Retrieve External  |
-        |                       |    Data via API Call  |
-        |                       |---------------------->|
-        |                       |                       |
-        |                       |    Use External Data  |
-        |                       |    in Smart Contract  |
-        |                       |<----------------------|
-        |                       |                       |
-        |                       |    Return Result to   |
-        |                       |    Smart Contract     |
-        |                       |<----------------------|
-        |                       |                       |
-
+```text
+   +-------------+        +-------------+        +-------------+        +-------------+
+   | Price       |        | Validator   |        | oracledata  |        |  Smart      |
+   | sources     |        | oracle      |        | module      |        |  Contract   |
+   +-------------+        +-------------+        +-------------+        +-------------+
+          |                      |                      |                      |
+          |  Fetch prices        |                      |                      |
+          |<---------------------|                      |                      |
+          |                      |  Prevote (commit)    |                      |
+          |                      |--------------------->|                      |
+          |                      |  Vote (reveal)       |                      |
+          |                      |--------------------->|                      |
+          |                      |                      |  Weighted median     |
+          |                      |                      |  at end of period    |
+          |                      |                      |                      |
+          |                      |                      |  getPrice(pair)      |
+          |                      |                      |<---------------------|
+          |                      |                      |  rate, epoch, time   |
+          |                      |                      |--------------------->|
 ```
 
 In this diagram:
 
-* External Data Source refers to a source of data outside the blockchain network,
-such as a stock market, weather service, or other external API.
-* Oracle Service is a third-party service that acts as a bridge between the external data source and the smart contract.
-It retrieves the data from the external source and provides it to the smart contract.
-* Smart Contract is a self-executing contract that is deployed on the blockchain network.
-It uses the data provided by the oracle to perform certain actions, such as releasing funds or triggering events.
-* API Call refers to the request made by the smart contract to the oracle service, asking for the required external data.
-* Retrieve External Data refers to the process of retrieving the requested data
-from the external data source via the API call.
-* Use External Data refers to the process of using the retrieved data in the smart contract to perform actions,
-such as condition checking and state changes.
-* Return Result refers to the process of returning the result of the action performed in the smart contract back to the oracle.
+* Price sources are CoinMarketCap or CoinGecko for the USD prices and a Steem RPC node for the internal market and
+the witness feed price.
+* The validator oracle is the off-chain client every SteemVM validator runs (Go, Python or JS). Besides prices, it
+attests bridge events and signs for the `svm.bank` multisig. See [Run the oracle client](/validate/oracle).
+* The `oracledata` module checks each reveal against its commit and, at the end of every vote period, stores the
+stake-weighted median for each pair.
+* The smart contract reads the stored rate through the precompile at `0x…0902`. Reading is a plain `view` call: there
+is no request/response round trip and no fee to the oracle.
