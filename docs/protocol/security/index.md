@@ -18,9 +18,10 @@ See [Bugs](../bugs.md) for what to include and where non-security bugs go.
 ## What the chain enforces
 
 * **Validator identity.** Every validator's moniker must be an active Steem name owned by its operator. (Until
-  v0.0.9 its `details` also had to carry the Steem account's public keys; from v0.0.9 `details` is free text.) The rule is enforced in x/staking's message
-  server, so it holds on every route: direct transactions, authz, interchain accounts, governance and the staking
-  precompile. Validator creation and edits cannot be granted or executed through authz.
+  v0.0.9 its `details` also had to carry the Steem account's public keys; from v0.0.9 `details` is free text.)
+  The rule is enforced in x/staking's message
+  server, so it holds on every route: direct transactions, interchain accounts, governance and the staking
+  precompile. Validator creation and edits cannot be granted or executed through authz at all.
 * **Bridge attestations.** Deposits, name registrations and withdrawal payouts resolve only once validators holding
   at least 2/3 of the bonded voting power attest the **same** facts; attestations are tallied per distinct set of
   facts, so a minority cannot fix the facts by attesting first. Attestations for Steem blocks below the chain's

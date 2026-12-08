@@ -15,7 +15,8 @@ All reports are public, security vulnerabilities included. As the
 [security policy](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/SECURITY.md)
 says, open an issue on the
 [SteemVM GitHub repository](https://github.com/blazeapps007/SteemVirtualMachine-EVM/issues). There is no private
-reporting channel. Give enough detail to reproduce the problem: the release (`steemvmd version`), the transactions or blocks involved,
+reporting channel. Give enough detail to reproduce the problem: the release (`steemvmd version`),
+the transactions or blocks involved,
 and what you expected to happen.
 
 ## Other bugs

@@ -20,6 +20,74 @@ exist yet, and, on an empty node home only, copies them (with `client.toml` and 
 `~/.steemvm/config`. After that the node home keeps its own copies: edit `~/.steemvm/config/*.toml` and restart the
 node (`docker compose restart steemvm`). The scripts patch both the `Instructions/` copy and the node home's copy.
 
+`client.toml` ships with `chain-id = "SteemVM-Manaslu-81630"`, `keyring-backend = "test"`,
+`node = "tcp://localhost:26657"`, `output = "text"` and `broadcast-mode = "sync"`.
+
+### Settings that matter
+
+| File | Setting | Shipped value | Why |
+|---|---|---|---|
+| `config.toml` | `moniker` | `your_username` | The node's P2P label only; not your validator identity |
+| `config.toml` | `persistent_peers` | three mainnet nodes | Where block sync and state-sync snapshots come from |
+| `config.toml` | `[mempool] type` | `"app"` | Required: the node refuses to start with `"flood"` |
+| `config.toml` | `[statesync]` | `enable = false`, `trust_period = "168h0m0s"` | See [State Sync](./state-sync.md) |
+| `config.toml` | `timeout_commit` | `"6s"` | The block time; keep it |
+| `config.toml` | `[tx_index] indexer` | `"kv"` | Transaction queries on this node |
+| `config.toml` | `priv_validator_laddr` | `""` | Set only for a remote signer ([KMS](./../security/tendermint-kms.md)) |
+| `app.toml` | `minimum-gas-prices` | `"1000000000asteem"` | 1 gwei floor |
+| `app.toml` | `pruning` | `"default"` | See [Disk Usage](./disk-usage-configuration.md) |
+| `app.toml` | `[state-sync] snapshot-interval` | `1000` (keep 2) | Serve snapshots to new nodes |
+| `app.toml` | `[evm] evm-chain-id` | `81630` | Must match the network |
+| `app.toml` | `[json-rpc] allow-insecure-unlock` | `false` | Never unlock accounts over RPC |
+| `app.toml` | `[json-rpc] enable-custom-js-tracers` | `false` | Callers can't run their own tracer code |
+| `app.toml` | `[mempool] max-txs` | `0` | See the note below |
+
+:::note
+**`[mempool] max-txs` in `app.toml`.** `steemvmd start` ignores this value: cosmos/evm's start command always sets
+`--mempool.max-txs=0`, which enables the app-side EVM mempool that `config.toml`'s `type = "app"` requires. `-1`
+would mean "disabled", and passing `-1` as a flag makes the node refuse to start. Leave it at `0`.
+See [Mempool](./mempool.md).
+:::
+
+## Docker Compose Layout
+
+The repository's `docker-compose.yml` defines the node and the three oracle services:
+
+| Service | Container | Image (default) | Starts with |
+|---|---|---|---|
+| `steemvm` | `steemvm-node` | `steemblazer/steemvmd:v0.0.8` (`STEEMVM_IMAGE`) | `docker compose up -d` |
+| `oracle-go` | `steemvm-oracle-go` | `steemblazer/steemvm-oracle-go:v0.0.9` (`ORACLE_GO_IMAGE`) | `--profile go` |
+| `oracle-python` | `steemvm-oracle-python` | `steemblazer/steemvm-oracle-python:v0.0.9` (`ORACLE_PYTHON_IMAGE`) | `--profile python` |
+| `oracle-js` | `steemvm-oracle-js` | `steemblazer/steemvm-oracle-js:v0.0.9` (`ORACLE_JS_IMAGE`) | `--profile js` |
+
+- If an image can't be pulled, Compose builds it from the repository (`Dockerfile`, `oracle/*/Dockerfile`).
+- The node home is a bind mount of the host's `~/.steemvm` (`STEEMVM_HOME` overrides it) at `/root/.steemvm`, and the
+  checkout is mounted at `/workspace`. The oracles keep their state in the named volume `oracle-data` and read
+  `oracle/.env`.
+- All services use `restart: unless-stopped`.
+- The node runs under cosmovisor with `DAEMON_HOME=/root/.steemvm`, `DAEMON_NAME=steemvmd`,
+  `DAEMON_RESTART_AFTER_UPGRADE=true`, `DAEMON_ALLOW_DOWNLOAD_BINARIES=false` and `UNSAFE_SKIP_BACKUP=true`.
+- The node image's tag stays on the version the chain runs until an upgrade height; the oracle tags move to a new
+  release as soon as it is published. Override an image once on the command line
+  (`STEEMVM_IMAGE=<repo>:<tag> docker compose up -d steemvm`), never in the repository-root `.env`.
+
+On every start, `docker-entrypoint.sh`:
+
+1. seeds `Instructions/app.toml` and `config.toml` from the `.example` templates if they don't exist;
+2. on an empty node home (no `priv_validator_key.json`), runs `steemvmd init` with the chain ID from
+   `Instructions/genesis.json` and copies in `genesis.json` (or keeps one a script staged), `app.toml`, `config.toml`
+   and `client.toml`;
+3. refreshes `cosmovisor/genesis/bin` from the image while cosmovisor still runs the genesis binary, except on a node
+   with chain state whose genesis binary is a different version: that node keeps its binary, so a newer image never
+   runs early;
+4. stages the image's binary in `cosmovisor/upgrades/v<version>/bin`;
+5. starts `cosmovisor run start` with the RPC, gRPC (`0.0.0.0:9090`), gRPC-web, REST API and EVM JSON-RPC
+   (`0.0.0.0:8545`, WebSocket `0.0.0.0:8546`) servers on, `--json-rpc.api "eth,net,web3,txpool,debug"`,
+   `--json-rpc.enable-indexer` and `--json-rpc.allow-insecure-unlock=false`.
+
+Command-line flags win over `app.toml`, so these servers are on even though the template has `[json-rpc] enable =
+false`.
+
 :::tip
 Start from the shipped templates rather than from the files a bare `steemvmd init` writes. They carry settings the
 node needs, such as `[mempool] type = "app"`, `minimum-gas-prices` and the EVM chain ID. `./new-validator.sh
@@ -63,7 +131,7 @@ In `config.toml` you can set your peers. The template ships `persistent_peers` f
 comma separated string of `node-id@ip:port` entries:
 
 ```toml
-persistent_peers = "11c8b6936ea5ba2f9f102a8dc62c80b731252fc9@57.131.13.43:26656,69992c6fb7310fe8002b33b06bc8e9f4914dec09@45.151.123.214:26656"
+persistent_peers = "11c8b6936ea5ba2f9f102a8dc62c80b731252fc9@57.131.13.43:26656,69992c6fb7310fe8002b33b06bc8e9f4914dec09@45.151.123.214:26656,89af45e442585a00b8a2836680a9f8892497a70d@62.169.19.142:26656"
 ```
 
 To rebuild the list from the live network, run `./update_peers.sh --restart` from the repository root. It asks

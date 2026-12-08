@@ -62,20 +62,31 @@ SteemVM has no anonymous validators. The chain wraps x/staking's message server 
 owned by the operator's account. Until the v0.0.9 upgrade, `description.details` must also contain the Steem public
 keys in the form `owner=STM…;active=STM…;posting=STM…`; from v0.0.9, `details` is free text.
 
-The check applies on every route: direct transactions, `authz`, ICA, governance and the EVM staking precompile. It
-is skipped when `name_service_enabled` is off. Genesis validators skip it, because the module's parameters aren't
-set yet when genesis transactions are delivered. The `ValidatorIdentity` query returns the parsed username and keys
-of any validator.
+The check applies on every route: direct transactions, ICA, governance and the EVM staking precompile. `authz`
+can't carry these two messages at all: the ante handler refuses to grant or execute them through `MsgGrant` and
+`MsgExec`. A `MsgEditValidator` that leaves the moniker unchanged passes; one that changes it must name another
+active link owned by the operator. The check is skipped when `name_service_enabled` is off. Genesis validators skip
+it, because the module's parameters aren't set yet when genesis transactions are delivered. See
+[Staking and slashing](staking.md#validator-identity-gate) for how the gate is wired.
+
+The `ValidatorIdentity` query returns a validator's Steem username (its moniker). It also returns the owner, active
+and posting keys if the validator's `details` still carries them in the old `owner=STM…;active=STM…;posting=STM…`
+form; otherwise they are empty.
 
 ### Fee exemption
 
 Name messages follow the same fee rule as the bridge's validator duties (see
-[Fee exemption](steembridge.md#fee-exemption)). The Cosmos ante handler skips the fee for:
+[Fee exemption](steembridge.md#fee-exemption) and the [ante handler](ante.md)). The Cosmos ante handler skips the
+fee for:
 
-- `MsgSubmitNameRegistration` from a bonded validator, if the message would be accepted;
-- `MsgConfirmName` from the registration's destination address, up to 10 per address per block.
+- `MsgSubmitNameRegistration` from a bonded validator, if the message would be accepted (or would be a harmless
+  duplicate), within the budget of 100 free attestations per validator per block that it shares with
+  `MsgAttestDeposit` and `MsgAttestWithdrawalPayout`;
+- `MsgConfirmName` from the registration's destination address, if the registration is awaiting confirmation, up to
+  10 per address per block. The same `registration_id` twice in one transaction doesn't qualify.
 
-A transaction that doesn't qualify pays the normal fee.
+A transaction that doesn't qualify pays the normal fee. Calling `confirmName` through the EVM precompile is an
+Ethereum transaction and pays normal gas.
 
 ### Registration amount
 
@@ -88,11 +99,16 @@ like a deposit. Only deposits and withdrawal payouts are bridge-duty events for
 
 State is stored with `cosmossdk.io/collections` under the `steembridge` store key.
 
-| Object | Description |
-| --- | --- |
-| `NameRegistration` (by id) | One record per registration transfer, with its confirmations and status |
-| Name indexes | By `(txid, op_index)`, by status, by Steem account, awaiting by destination |
-| `NameRecord` | Active links, by Steem account and by address |
+| Object | Key prefix | Description |
+| --- | --- | --- |
+| `NameRegistration` | `name/registration/value/`, counter `name/registration/count/` | One record per registration transfer, with its confirmations and status |
+| By transaction | `name/registration/by_txid/` | `(txid, op_index)` → registration ID. Separate from the deposit index: the same Steem operation may be attested both as a deposit and as a registration |
+| Attestations | `name/registration/confirmed_by/`, `name/registration/facts_vote/` | Who attested, and votes per fact set |
+| By status | `name/registration/by_status/` | For status queries and expiry |
+| By Steem account | `name/registration/by_account/` | Permanent history of every registration of a name |
+| Awaiting by destination | `name/registration/awaiting_by_dest/` | Registrations an address can confirm |
+| `NameRecord` | `name/active/by_name/`, index `name/active/by_address/` | Active links, by Steem account and by address |
+| Free confirmation counter | `ante/free_confirm_counter/` | Per-address count of fee-exempt confirmations in the current block |
 
 ### NameRegistration and NameRecord
 
@@ -114,14 +130,23 @@ message NameRecord {
 }
 ```
 
+A `NameRegistration` carries the attested facts (`txid`, `op_index`, `steem_block`, `steem_timestamp`,
+`steem_account`, `gateway_account`, `amount_millisteem`, `memo`), the derived destination and its type, the status,
+the SteemVM heights `created_at`, `awaiting_since` and `confirmed_at`, the `confirm_tx_hash`, and the validator
+confirmations.
+
+The mainnet genesis contains one registration and one active link, `blaze.apps`, for the genesis validator.
+
 ## Messages
 
 | Message | Signer | Description |
 | --- | --- | --- |
-| `MsgSubmitNameRegistration` | bonded validator | Attest a name registration transfer: `txid`, `op_index`, `steem_block`, `steem_timestamp`, `steem_account`, `gateway_account`, `amount_millisteem`, `memo` |
+| `MsgSubmitNameRegistration` | bonded validator (`validator`, its `steem1…` account address) | Attest a name registration transfer: `txid`, `op_index`, `steem_block`, `steem_timestamp`, `steem_account`, `gateway_account`, `amount_millisteem`, `memo` |
 | `MsgConfirmName` | the registration's destination (`confirmer`) | Accept `registration_id` and activate the link |
 
-`gateway_account` in attestations must be `svm.bank`.
+`gateway_account` in attestations must be `svm.bank`. A registration below `name_registration_min_millisteem` is
+rejected when it is attested (`ErrRegistrationBelowMinimum`), not only when it resolves. Name attestations are
+tallied per fact set, like deposits (see [Attestation and quorum](steembridge.md#attestation-and-quorum)).
 
 ### Precompile
 
@@ -131,38 +156,58 @@ The steembridge precompile at `0x0000000000000000000000000000000000000900` expos
 
 ## End Block
 
-`ExpireNameRegistrations` expires registrations whose current phase is older than `name_pending_timeout_blocks`. It
-runs in the same EndBlocker as the bridge's sweeps, after `ExpireDeposits` (see [End Block](steembridge.md#end-block)),
-and looks at no more than 1,000 of the oldest open records per block.
+`ExpireNameRegistrations` expires registrations whose current phase is older than `name_pending_timeout_blocks`:
+`PENDING` registrations are measured from `created_at`, `AWAITING_CONFIRMATION` ones from `awaiting_since`. Expiry
+removes the `(txid, op_index)` index entry and every recorded attestation, so the same Steem transfer can be attested
+again; the record itself is kept, marked `EXPIRED`. An expired `AWAITING_CONFIRMATION` registration keeps the STEEM
+that was credited to its destination.
+
+It runs in the same EndBlocker as the bridge's sweeps, after `ExpireDeposits` (see
+[End Block](steembridge.md#end-block)), and looks at no more than 1,000 open records per block across both phases.
 
 ## Events
 
-| Type | When |
-| --- | --- |
-| `name_registration_created`, `name_registration_confirmed`, `name_registration_mismatch` | Name attestations |
-| `name_registration_awaiting` | Registration reached the threshold |
-| `name_registration_unclaimable`, `name_registration_expired` | Registration failed or expired |
-| `name_linked`, `name_superseded` | Link activated, old link replaced |
+| Type | Attributes | When |
+| --- | --- | --- |
+| `name_registration_created` | `registration_id`, `steem_account`, `txid`, `op_index` | First attestation |
+| `name_registration_confirmed` | `registration_id`, `validator`, `confirmed_ratio` | A validator's attestation was recorded |
+| `name_registration_mismatch` | `registration_id`, `stored_…` and `submitted_…` block, timestamp, account, gateway, amount and memo | An attestation's facts differ from the record's current facts |
+| `name_registration_awaiting` | `registration_id`, `steem_account`, `destination`, `destination_type`, `amount` | Registration reached the threshold; amount credited |
+| `name_registration_unclaimable` | `registration_id`, `steem_account` | Threshold reached but no valid destination in the memo |
+| `name_registration_expired` | `registration_id`, `steem_account`, `txid`, `op_index` | Registration expired |
+| `name_superseded` | `steem_account`, `old_registration_id`, `old_address`, `registration_id` | An existing link was replaced |
+| `name_linked` | `registration_id`, `steem_account`, `address` | Link activated |
 
 ## Parameters
 
-These parameters live in the `steembridge` module's parameter set.
+These parameters live in the `steembridge` module's parameter set and are changed only by governance
+(`/steemvm.steembridge.v1.MsgUpdateParams`, see [steembridge parameters](steembridge.md#parameters)).
 
-| Key | Type | Mainnet value | Description |
-| --- | --- | --- | --- |
-| `name_service_enabled` | bool | `true` | Accept name registrations; also turns the validator identity gate on |
-| `name_registration_min_millisteem` | uint64 | `1` | Minimum registration transfer (0.001 STEEM) |
-| `name_pending_timeout_blocks` | uint64 | `50400` | Blocks per registration phase before it expires |
-| `bridge_confirmation_threshold` | sdk.Dec | `0.666666666666666667` | Share of bonded tokens needed to resolve an event (shared with the bridge) |
+| Key | Type | Default | Mainnet | Description |
+| --- | --- | --- | --- | --- |
+| `name_service_enabled` | bool | `false` | `true` | Accept name registrations and confirmations; also turns the validator identity gate on |
+| `name_registration_min_millisteem` | uint64 | `1` | `1` | Minimum registration transfer (0.001 STEEM); must be at least 1 |
+| `name_pending_timeout_blocks` | uint64 | `50400` | `50400` | Blocks per registration phase before it expires; must be positive while the name service is on |
+| `bridge_confirmation_threshold` | sdk.Dec | `0.666666666666666667` | `0.666666666666666667` | Share of bonded tokens needed to resolve an event (shared with the bridge) |
 
 Live values: `steemvmd q steembridge params` or
 [`https://api.steemvmscan.com/steemvm/steembridge/v1/params`](https://api.steemvmscan.com/steemvm/steembridge/v1/params).
 
 ## Errors
 
-Name service errors are codes 1111 to 1118 of the `steembridge` module: disabled, already resolved, mismatch, not
-found, not awaiting confirmation, signer is not the destination, below the minimum, too many free confirmations. The
-full list is in [steembridge errors](steembridge.md#errors).
+These are codes of the `steembridge` module (codespace `steembridge`). The full list is in
+[steembridge errors](steembridge.md#errors).
+
+| Code | Error | Notes |
+| --- | --- | --- |
+| 1111 | name service is disabled | |
+| 1112 | name registration already resolved | Ante check only; a no-op in the message server |
+| 1113 | registration submission does not match pending registration | Registered, never returned (mismatches are tallied per fact set) |
+| 1114 | name registration not found | `MsgConfirmName` |
+| 1115 | name registration is not awaiting confirmation | `MsgConfirmName` |
+| 1116 | signer is not the registration's derived destination | `MsgConfirmName` |
+| 1117 | registration amount below the name registration minimum | |
+| 1118 | too many free name confirmations from this address this block | Registered, never returned: over the cap, the fee is charged instead |
 
 ## Client
 
@@ -170,12 +215,26 @@ full list is in [steembridge errors](steembridge.md#errors).
 
 | Command | Description |
 | --- | --- |
-| `steemvmd tx steembridge confirm-name [registration-id]` | Confirm a name registration |
-| `steemvmd tx steembridge submit-name-registration …` | Validator attestation (normally sent by the oracle client) |
+| `steemvmd tx steembridge confirm-name [registration-id]` | Confirm a name registration, signed by its destination |
+| `steemvmd tx steembridge submit-name-registration [txid] [op-index] [steem-block] [steem-timestamp] [steem-account] [gateway-account] [amount-millisteem] [memo]` | Validator attestation (normally sent by the oracle client) |
 | `steemvmd q steembridge resolve-name [steem-account]` | Address linked to a Steem username |
 | `steemvmd q steembridge names-by-address [address]` | Names linked to an address |
+| `steemvmd q steembridge name-registration [id]` | A registration |
+| `steemvmd q steembridge name-registration-by-txid [txid] [op-index]` | A registration by its Steem transaction |
+| `steemvmd q steembridge name-registrations-by-account [steem-account]` | Every registration of a name, expired and superseded ones included |
+| `steemvmd q steembridge pending-name-registrations` | Registrations still collecting attestations |
+| `steemvmd q steembridge awaiting-name-registrations` | Registrations waiting for confirmation |
 | `steemvmd q steembridge awaiting-name-registrations-by-destination [address]` | Registrations an address can confirm |
-| `steemvmd q steembridge validator-identity [validator-address]` | Steem identity of a validator |
+| `steemvmd q steembridge validator-identity [validator-address]` | Steem identity of a validator (accepts `steemvaloper1…`, `steem1…` or `0x…`) |
+
+Find and confirm a registration for your address:
+
+```bash
+steemvmd q steembridge awaiting-name-registrations-by-destination steem1... \
+  --node https://rpc.steemvmscan.com:443
+steemvmd tx steembridge confirm-name 12 --from mykey --chain-id SteemVM-Manaslu-81630 \
+  --gas auto --gas-adjustment 1.5 --gas-prices 1000000000asteem
+```
 
 ### gRPC and REST
 
@@ -190,3 +249,6 @@ The `steemvm.steembridge.v1.Query` service is served under `/steemvm/steembridge
 | `PendingNameRegistrations` / `AwaitingNameRegistrations` | `…/pending_name_registrations` / `…/awaiting_name_registrations` |
 | `AwaitingNameRegistrationsByDestination` | `…/awaiting_name_registrations_by_destination/{address}` |
 | `ValidatorIdentity` | `/steemvm/steembridge/v1/validator_identity/{validator_address}` |
+
+For example,
+[`https://api.steemvmscan.com/steemvm/steembridge/v1/name/blaze.apps`](https://api.steemvmscan.com/steemvm/steembridge/v1/name/blaze.apps).

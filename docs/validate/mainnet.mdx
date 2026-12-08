@@ -26,7 +26,7 @@ Note that the displayed version might differ when a software upgrade proposal is
 
 :::tip
 SteemVM has no public testnet at this time. To experiment, run a local node (see the
-[single node guide](./../protocol/steemvmd-cli/single-node)). A local chain also reports EVM chain ID `81630`, so an
+[single node guide](/protocol/steemvmd-cli/single-node)). A local chain also reports EVM chain ID `81630`, so an
 EVM transaction signed for a local node can be replayed on mainnet: use throwaway keys there.
 :::
 
@@ -38,8 +38,10 @@ EVM transaction signed for a local node can be replayed on mainnet: use throwawa
 ## Before You Start
 
 A SteemVM validator needs a **Steem identity**. Your validator's moniker must be your Steem username, that username
-must have an ACTIVE name link pointing at your validator key's address, and your validator's `details` must carry the
-account's `owner`, `active` and `posting` public keys. `create-validator` is rejected until all three hold.
+must have an ACTIVE name link pointing at your validator key's address. `create-validator` is rejected until both hold.
+Until the v0.0.9 upgrade height, the validator's `details` must also carry the account's `owner`, `active` and
+`posting` public keys; from v0.0.9 `details` is free text. The setup scripts fill the keys in either way, which is
+harmless after the upgrade.
 
 You need:
 
@@ -68,9 +70,10 @@ On a fresh Ubuntu or Debian server (for example a DigitalOcean Droplet with Ubun
 curl -fsSL https://raw.githubusercontent.com/blazeapps007/SteemVirtualMachine-EVM/release/v0.0.9/install.sh | sudo bash
 ```
 
-The installer asks for two things: your **Steem username** and your **Steem active private key**. It checks the
-account exists and checks the key against the account's active authority. The key is typed into the terminal only,
-never put on a command line, and saved only in the server's `oracle/.env` (mode 600).
+It must run in an interactive terminal (SSH or the cloud provider's console). The installer asks for two things: your
+**Steem username** and your **Steem active private key**. It checks that the account exists and that the key has the
+right format; `new-validator.sh` then checks the key against the account's active authority. The key is typed into
+the terminal only, never put on a command line, and saved only in the server's `oracle/.env` (mode 600).
 
 Then it:
 
@@ -104,19 +107,24 @@ The script runs these steps, asking you to confirm where it matters:
    and posting public keys.
 2. Asks for your Steem active private key and checks it against the account.
 3. Asks for a price source: CoinMarketCap (needs an API key) or CoinGecko (key optional).
-4. Fetches the network's live `genesis.json` and peer list, starts the node and waits for it to sync, using
-   state-sync once the chain is old enough to serve snapshots.
+4. Tests the Steem RPC nodes against the chain's Steem anchor block and keeps the working ones for the oracle.
+   Fetches the network's live `genesis.json` and peer list from <ProjectValue keyword='cosmos_rpc_url' />, sets the
+   node's P2P moniker, starts the node and waits for it to sync (`START_TIMEOUT`, 30 minutes), using state-sync once
+   the chain is past height 1,500. After a state sync it restarts the node once, so the EVM indexer starts at the
+   synced height.
 5. Creates a new `eth_secp256k1` key, saves the address to `validator-address.txt` and the mnemonic to
    `validator-mnemonic.txt` (mode 600).
 6. Sends the 0.001 STEEM name registration from your Steem account to `svm.bank` (memo `svm-register <address>`),
    waits for the validators to attest it, and confirms the name.
-7. Sends the stake transfer (414 STEEM by default, after you confirm) to `svm.bank` with memo
-   `svm-deposit <address>` and waits for it to be bridged in.
+7. Sends the stake transfer (414 STEEM by default, after you confirm, and only if your Steem account holds enough)
+   to `svm.bank` with memo `svm-deposit <address>` and waits for it to be bridged in. A 414 STEEM transfer arrives as
+   412.965 STEEM after the 0.25% bridge fee.
 8. Writes `validator.json` and creates the validator with 400 STEEM self-stake (10% commission, 20% max, 1% max daily
-   change).
+   change), or less if needed so that at least 1 STEEM stays liquid for price-feed gas.
 9. Exports the validator key into `oracle/.env` and starts the oracle client with its `svm.bank` signer on.
 
-Useful options (see the script's header comment for the full list):
+Each wait has a 30-minute timeout (`START_TIMEOUT`, `NAME_TIMEOUT`, `FUND_TIMEOUT`). Useful options (the full list
+is in the [Operator Scripts Reference](./operations/operator-scripts.md#new-validatorsh)):
 
 | Option | What it does |
 |---|---|
@@ -162,8 +170,15 @@ image's entrypoint seeds `Instructions/app.toml` and `Instructions/config.toml` 
 `steemvmd init`, copies in the mainnet `genesis.json`, and starts the node under cosmovisor. The node home is your
 host's `~/.steemvm` (override with `STEEMVM_HOME`).
 
-Optionally set the node's P2P moniker in `Instructions/config.toml` first. That moniker is only a label; your
-validator's verified moniker is the one in `validator.json`.
+Optionally set the node's P2P moniker in `Instructions/config.toml` before the first start (copy it from
+`Instructions/config.toml.example` if it doesn't exist yet). That moniker is only a label; your validator's verified
+moniker is the one in `validator.json`. The entrypoint copies the `Instructions/` files into the node home only when
+the home is empty; after that, edit `~/.steemvm/config/*.toml` and restart the node. See
+[Configuration](./setup-and-configuration/configuration.md).
+
+Without state sync, the node replays every block from genesis on the image's binary. That works only up to the
+v0.0.9 upgrade height; after it, a new node must state-sync (`new-validator.sh` does), see
+[State Sync](./setup-and-configuration/state-sync.md).
 
 ### 2. Wait for sync
 
@@ -275,9 +290,30 @@ docker exec -it steemvm-node /root/go/bin/steemvmd tx staking create-validator /
 `amount` is in <Highlighter keyword="base_denom" /> (18 decimals): `400000000000000000000asteem` is 400 STEEM. Leave
 some STEEM liquid: the price feed pays gas.
 
+Check that the validator is bonded, and read back its recorded Steem identity:
+
+```bash
+docker exec steemvm-node /root/go/bin/steemvmd query staking validators
+docker exec steemvm-node /root/go/bin/steemvmd query steembridge validator-identity <steemvaloper-address>
+```
+
+Your moniker should appear with `status: BOND_STATUS_BONDED`. To raise your stake later, delegate to your own
+validator; see [Run a Validator](./setup-and-configuration/run-a-validator.md#add-more-stake).
+
 ### 7. Start the oracle client
 
-A bonded validator must run exactly one oracle client. See [Run the oracle client](./oracle).
+A bonded validator must run exactly one oracle client:
+
+```bash
+cp oracle/.env.example oracle/.env && chmod 600 oracle/.env
+docker exec steemvm-node /root/go/bin/steemvmd keys unsafe-export-eth-key <key-name> \
+  --keyring-backend test --home /root/.steemvm          # paste into oracle/.env as ORACLE_PRIVATE_KEY
+# edit oracle/.env (price source, ORACLE_MULTISIG_ENABLED=true, ORACLE_STEEM_ACTIVE_WIF), then:
+docker compose --profile go up -d                     # or --profile python / --profile js
+```
+
+Fill in `oracle/.env` before starting it: see [Run the Oracle Client](./oracle.mdx#configure-oracleenv). Only your
+Steem **active** key goes in it, never the owner key, posting key or master password.
 
 ## Run from Source
 
@@ -310,6 +346,11 @@ JSON-RPC server off (`[json-rpc] enable = false`); the Docker image turns it on 
 
 Run the node under cosmovisor so it switches binaries by itself at upgrade heights. See
 [Automated Upgrades](./upgrades/automated-upgrades) for the cosmovisor setup and a systemd unit.
+
+`release/v0.0.8` is the binary mainnet started on. A node that replays from genesis needs it up to the v0.0.9
+upgrade height, and v0.0.9 staged in `cosmovisor/upgrades/v0.0.9/bin` for the rest (`./update.sh --bare-metal
+--stage v0.0.9` builds and stages it). A node that state-syncs after the upgrade height must start on the version the
+chain runs at that time.
 
 ## Peers
 

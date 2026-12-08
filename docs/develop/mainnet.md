@@ -1,12 +1,13 @@
 ---
-sidebar_position: 8
+sidebar_position: 2
 ---
 
 # Mainnet
 
 SteemVM mainnet (Cosmos chain ID `SteemVM-Manaslu-81630`, EVM chain ID `81630`) is the only public SteemVM network.
 There is no public testnet, so test locally first (see [Testnet](/develop/testnet)) and then deploy to mainnet. This
-page covers how to connect and what to consider before real users transact with real funds on your dApp.
+page covers how to connect and what to consider before real users transact with real funds on your dApp. Read
+[Differences from Ethereum](/develop/differences-from-ethereum) before you port an existing dApp.
 
 :::note
 There is no faucet. Every STEEM on SteemVM was bridged in from the Steem blockchain, so to pay for gas you bridge a
@@ -70,12 +71,14 @@ proxy pattern) if needed. This lets you change the logic without moving users to
 
 Evaluate the gas cost of deploying the contract and of executing its functions, so they stay affordable for end users.
 On SteemVM gas is paid in STEEM (`asteem`, 18 decimals, so `1 gwei` = `10^9 asteem`). The minimum gas price is
-1 gwei, and because blocks have no gas limit the EIP-1559 base fee stays at that floor. See
-[Gas and Fees](/protocol/concepts/gas-and-fees) for details.
+1 gwei, and because blocks have no gas limit the EIP-1559 base fee stays at that floor. A transaction is charged for at
+least half its gas limit, so don't send with a fixed, generous limit. See
+[Gas and fees](/develop/smart-contracts/gas-and-fees) for details.
 
 :::tip
-From release v0.0.9 the Osaka hard fork rules apply, including EIP-7825: a single transaction can use at most
-16,777,216 gas. Keep very large deployments and batch operations under that cap.
+From the v0.0.9 upgrade the Osaka hard fork rules apply, including EIP-7825: a single transaction can use at most
+16,777,216 gas. Keep very large deployments and batch operations under that cap, and compile for the `prague` EVM
+version so your bytecode runs on both sides of the upgrade.
 :::
 
 ### Contract verification

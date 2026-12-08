@@ -1,5 +1,5 @@
 ---
-sidebar_position: 2
+sidebar_position: 5
 ---
 
 # Hard Fork Upgrades
@@ -17,8 +17,9 @@ far has gone through a governance software upgrade proposal (see [List of Upgrad
 When a fix can't wait for a full voting period, these are the options:
 
 - **Expedited proposal.** A governance proposal can be submitted as expedited: its voting period is 1 day instead of
-  2, it needs a 50 STEEM deposit instead of 10, and it passes with 66.7% of the votes instead of 50%. If an expedited
-  proposal doesn't reach its threshold, it falls back to a regular proposal.
+  the regular period (2 days at genesis, 7 days once proposal #2 passes), it needs a 50 STEEM deposit instead of
+  10, and it passes with 66.7% of the votes instead of 50%. If an expedited proposal doesn't reach its threshold,
+  it falls back to a regular proposal.
 - **Stage early.** Validators can stage a release as soon as it is published, before its proposal passes:
   `./update.sh --stage vX.Y.Z`. cosmovisor uses it only if a plan with exactly that name reaches its height, so the
   upgrade itself happens at the height with no one needing to act.
@@ -36,4 +37,4 @@ to stage it.
 
 SteemVM's v0.0.9 release also tests a different kind of emergency tool: reversing specific EVM transactions by
 validator consensus inside an upgrade, without halting the chain. See
-[Incident Response](./../../protocol/security/incident-response).
+[Incident Response](/protocol/security/incident-response).

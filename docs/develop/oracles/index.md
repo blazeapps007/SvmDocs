@@ -1,3 +1,7 @@
+---
+sidebar_position: 1
+---
+
 # Oracles
 
 An oracle is a piece of software that retrieves data from external sources and feeds it into smart contracts on the
@@ -23,7 +27,8 @@ The list of voted pairs is the module's `whitelist` parameter.
 
 ### How the rates are set
 
-- **Vote period:** `vote_period` is 600 blocks, about one hour.
+- **Vote period:** `vote_period` is 600 blocks, about an hour (about 66 minutes at the current ~6.6 s block time).
+  The tally runs in blocks whose height is a multiple of 600.
 - **Commit-reveal:** in one vote period each bonded validator commits a hash of its prices (a prevote); in the next
   period it reveals the prices and the salt. A reveal that doesn't match its commit, or comes late, is discarded.
   This stops validators from copying each other's prices.
@@ -69,7 +74,8 @@ pragma solidity ^0.8.18;
 import "./IOracleData.sol";
 
 contract SteemPrice {
-    uint256 public constant MAX_AGE = 2 hours;
+    // Two vote periods (about 66 minutes each at current block times) plus margin
+    uint256 public constant MAX_AGE = 3 hours;
 
     function steemUsd() external view returns (uint256 rate) {
         uint256 updateTime;

@@ -253,8 +253,10 @@ Until the v0.0.9 upgrade, `description.details` must also embed the account's th
 `owner=STM...;active=STM...;posting=STM...`. From v0.0.9, `details` is free text.
 
 An edit is checked on the moniker it leaves in place, so the identity can be changed but never removed. An edit
-that sends `"[do-not-modify]"` for the moniker always passes the gate (before v0.0.9, the same applied to details). The rule is enforced
-in one place for every route: direct Cosmos transactions, authz, governance and this precompile. See
+that sends `"[do-not-modify]"` for the moniker always passes the gate
+(before v0.0.9, the same applied to details). The rule is enforced
+in one place for every route: direct Cosmos transactions, interchain accounts, governance and this precompile
+(authz can't carry validator creation or edits at all). See
 [Run a validator](/validate/mainnet) for the full procedure.
 
 ## Interact with the Solidity Interface

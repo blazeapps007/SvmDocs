@@ -78,8 +78,10 @@ STEEM in from Steem first if you need it (send it to `svm.bank` with your addres
 ## Edit Validator Description
 
 You can edit your validator's commission and public description with `tx staking edit-validator`. The identity rule
-applies here too: an edit that leaves the moniker and `details` untouched is fine, but one that changes either to
-something that is not a valid, owned, ACTIVE Steem identity is rejected. You can't strip your identity after the fact.
+applies here too. An edit that leaves the moniker untouched is fine, but one that changes the moniker to a name that
+isn't an ACTIVE name link owned by your operator address is rejected: you can't strip your identity after the fact.
+Until the v0.0.9 upgrade height, a changed `details` must still carry valid `owner=STM…;active=STM…;posting=STM…`
+keys; from v0.0.9 `details` is free text and you may change it freely.
 
 ```bash
 docker exec -it steemvm-node /root/go/bin/steemvmd tx staking edit-validator \
@@ -97,9 +99,9 @@ docker exec -it steemvm-node /root/go/bin/steemvmd tx staking edit-validator \
   % point change rate **per day**. In other words, a validator can only change
   its commission once per day and within `commission-max-change-rate` bounds.
 
-If you later link a different Steem account, re-register and confirm the new name first, then set both the new
+If you later link a different Steem account, re-register and confirm the new name first, then set the new
 `--moniker` (before v0.0.9, together with the new account's `--details`, `owner=STM…;active=STM…;posting=STM…`, in
-one edit).
+one edit). Your oracle's `svm.bank` signer then needs that account's active key in `ORACLE_STEEM_ACTIVE_WIF`.
 
 ## View Validator Description
 
@@ -151,7 +153,8 @@ docker exec -it steemvm-node /root/go/bin/steemvmd tx slashing unjail \
 
 Unjail only after fixing the cause. A node that has just restarted answers "validator still jailed" until it has
 committed a block, and an oracle that is hours behind on Steem gets the validator jailed again at the next oracle slash
-window.
+window. The full rules, and a note on `unjail.sh`'s `SLASH_WINDOW` after the v0.0.9 upgrade, are in
+[Slashing and Jailing](./../slashing-and-jailing.md).
 
 ## Confirm Your Validator is Running
 
@@ -201,8 +204,10 @@ Your `config.toml` still has the CometBFT default `type = "flood"`. SteemVM need
 ### Problem #3: `wrong Block.Header.AppHash` while syncing
 
 Your `genesis.json` doesn't match the network's, or your node home has stale state from a different genesis. Check
-`Instructions/genesis.json` against a live node's `/genesis`, then run `./reset.sh`. It wipes only the chain data,
-keeps every key, and state-syncs.
+`Instructions/genesis.json` against a live node's `/genesis`, then resync: `./update.sh --resync` (after a
+coordinated upgrade) or `./reset.sh`. Both wipe only the chain data, keep every key, and state-sync.
+
+More problems and their fixes are in [Troubleshooting](./../operations/troubleshooting.md).
 
 ### Problem #4: The oracle can't reach Steem
 

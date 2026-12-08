@@ -10,7 +10,8 @@ before producing the next block. There is no new genesis, no chain ID change and
 This page explains how those state migrations work, and how to export the state to JSON when you need to analyse it.
 
 For the operator's side of an upgrade (staging the binary with `update.sh`, cosmovisor), see
-[Upgrades](/validate/upgrades).
+[Upgrades](/validate/upgrades). The history of SteemVM's upgrade handlers, and what v0.0.9 does, is on the
+[Upgrades](../modules/upgrade.md) module page.
 
 ## Store migrations in upgrade handlers
 

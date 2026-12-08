@@ -84,6 +84,16 @@ holding at least **2/3 of the bonded voting power** have attested the same facts
 See the [steembridge module](/protocol/modules/steembridge) for the details,
 and [svm.bank multisig](/validate/svm-bank-multisig) for how payouts are signed.
 
+## Fees and governance
+
+Transaction fees are split every block: 25% to the community pool, 25% burned and the rest to stakers. The 0.25%
+bridge fee goes entirely to stakers. Validator attestations ride free. See
+[Fees, burn and supply](fees-and-burn.md) and the [ante handler](modules/ante.md).
+
+Every parameter changes through on-chain [governance](modules/gov.md), and software upgrades happen in place at a
+height set by a governance proposal (see [Upgrades](modules/upgrade.md)). Mainnet runs release v0.0.8; v0.0.9, its
+first in-place upgrade, will be proposed as governance proposal #3.
+
 ## Name service and validator identity
 
 The name service, SvmNS, has its own page: see [SvmNS](modules/svmns.md).
@@ -93,10 +103,11 @@ A Steem user links their username to a SteemVM address by sending `0.001 STEEM` 
 (`MsgConfirmName`, or `confirmName` on the precompile). Contracts can resolve a Steem username on-chain.
 
 The name service is also how SteemVM knows who its validators are. A validator's moniker must be an active Steem
-name owned by its operator account, and its `details` must carry that Steem account's owner, active and posting
-public keys. The rule is enforced inside x/staking's message server (`app/stakinggate`), so it holds on every route:
-direct transactions, authz, interchain accounts, governance and the staking precompile.
-There are no anonymous validators.
+name owned by its operator account. Until the v0.0.9 upgrade its `details` must also carry that Steem account's owner,
+active and posting public keys; from v0.0.9 `details` is free text. The rule is enforced inside x/staking's message
+server (`app/stakinggate`), so it holds on every route: direct transactions, interchain accounts, governance and the
+staking precompile (authz can't carry validator messages at all). There are no anonymous validators. See
+[Staking and slashing](modules/staking.md#validator-identity-gate).
 
 ## Price oracle
 

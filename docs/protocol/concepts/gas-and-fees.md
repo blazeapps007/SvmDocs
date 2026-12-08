@@ -152,7 +152,8 @@ collected in the previous block (`SplitFees`,
 The same step then moves the accrued **bridge fees** from the `bridge_reward` account into `fee_collector`.
 They are not split: 100% goes to validators and delegators.
 
-There is no inflation on SteemVM, so these fees are the only staking rewards.
+There is no inflation on SteemVM, so these fees are the only staking rewards. The whole flow, with every burn and how
+the supply relates to the STEEM held on Steem, is on the [Fees, burn and supply](../fees-and-burn.md) page.
 
 ### The bridge fee
 
@@ -174,7 +175,9 @@ waives the fee for these Cosmos messages, when every message of the transaction 
 | `MsgConfirmName` | the destination address of an actual registration awaiting confirmation | 10 per address per block |
 
 A transaction that doesn't qualify (a message the keeper would reject, the cap is used up, the signer is not bonded)
-pays the normal fee, so supply `--gas-prices` anyway. Bridge-outs and price-feed votes are never fee-exempt.
+pays the normal fee, so supply `--gas-prices` anyway. The rules are detailed on the
+[ante handler](../modules/ante.md#fee-exemption) page.
+Bridge-outs and price-feed votes are never fee-exempt.
 Calling `confirmName` through the EVM precompile pays normal gas.
 
 ### Detailed Timeline

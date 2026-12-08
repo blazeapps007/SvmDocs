@@ -60,7 +60,7 @@ curl -s https://api.steemvmscan.com/cosmos/auth/v1beta1/module_accounts
   community pool, 25% to `steemblackhole` (burned), and the rest is distributed to validators and delegators.
 * **`mint`** exists because x/mint is wired, but all inflation parameters are zero, so it never mints.
 
-See [Gas and Fees](./concepts/gas-and-fees.md) for the full fee flow.
+See [Fees, burn and supply](fees-and-burn.md) and [Gas and Fees](./concepts/gas-and-fees.md) for the full fee flow.
 
 ## Account Permissions
 

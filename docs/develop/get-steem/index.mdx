@@ -1,70 +1,59 @@
+---
+sidebar_position: 1
+---
+
 # Get STEEM
 
 import ProjectValue from '@site/src/components/ProjectValue';
 
 <ProjectValue keyword="name" /> has **no faucet** and no public testnet. There is no inflation either: every
 <ProjectValue keyword="ticker" /> on the chain was bridged in from the Steem blockchain, and you need a little of it
-to pay for gas. This page shows how to bridge STEEM (and SBD) from Steem to <ProjectValue keyword="name" />, and back.
+to pay for gas. This page is the quick version. [Bridge STEEM in and out](./bridge-steem.md) has the full rules.
 
 Your <ProjectValue keyword="name" /> account is an `eth_secp256k1` key, so the same account has a `0x…` address
 (MetaMask) and a `steem1…` address (Keplr, `steemvmd`). Either form can receive bridged funds. If you don't have an
-account yet, create one in MetaMask (see [Mainnet](/develop/mainnet)) or with `steemvmd keys add`
-(see [Keyring](/protocol/concepts/keyring)).
+account yet, create one in MetaMask (see [Wallet integration](/develop/wallet-integration)) or with
+`steemvmd keys add` (see [Keyring](/protocol/concepts/keyring)).
 
 ## Bridge STEEM from Steem
 
 1. From any Steem wallet, send STEEM to the gateway account
    [`@svm.bank`](https://steemitwallet.com/@svm.bank).
-2. Put your <ProjectValue keyword="name" /> address in the **memo**. Any of these forms works:
+2. Put your <ProjectValue keyword="name" /> address in the **memo**, in one of these forms:
 
-    | Memo                         | Example                                              |
-    | ---------------------------- | ---------------------------------------------------- |
-    | an EVM address               | `0x9b379Dfd7d22eA756eA79a19B3336192d64DcD1a`         |
-    | a bech32 address             | `steem1…`                                            |
+    | Memo                         | Example                                                  |
+    | ---------------------------- | -------------------------------------------------------- |
+    | an EVM address               | `0x9b379Dfd7d22eA756eA79a19B3336192d64DcD1a`             |
+    | a bech32 address             | `steem1…`                                                |
     | `svm-deposit <address>`      | `svm-deposit 0x9b379Dfd7d22eA756eA79a19B3336192d64DcD1a` |
 
-3. Wait for the validators to attest the transfer. Each validator's oracle client watches Steem's last irreversible
-   block and attests transfers to `svm.bank` automatically. Once validators holding at least 2/3 of the bonded stake
-   have attested, the chain mints the amount to your address, usually within a minute or two.
+3. Wait for the validators to attest the transfer. Their oracle clients read Steem's irreversible blocks and attest
+   transfers to `svm.bank` automatically. Once validators holding at least 2/3 of the bonded stake have attested, the
+   chain credits your address, usually within one to two minutes.
 
-The bridge mints 1:1, minus a **0.25% bridge fee** (`bridge_fee_bps` = 25), which goes to stakers. The fee is
-calculated in Steem's smallest unit (0.001 STEEM) and rounded down. For example, a `100.000 STEEM` deposit credits
-`99.750 STEEM`. On <ProjectValue keyword="name" /> STEEM has 18 decimals: `1 STEEM` =
-`10^18` <ProjectValue keyword="base_denom" />.
+The bridge credits 1:1 minus a **0.25% bridge fee**, which goes to stakers. The fee is calculated in 0.001 STEEM
+units and rounded down, so a `100.000 STEEM` deposit credits `99.750 STEEM` and deposits below 0.400 STEEM pay no fee.
+On <ProjectValue keyword="name" /> STEEM has 18 decimals: `1 STEEM` = `10^18` <ProjectValue keyword="base_denom" />.
 
 :::warning
-Double-check the memo. The chain derives the destination from the memo itself. A memo that is not one of the forms
-above (an address with a typo, an exchange deposit tag, an empty memo) cannot be credited: the deposit is recorded as
-`UNCLAIMABLE` and nothing is minted.
+Double-check the memo. A memo that is not one of the forms above (a malformed address, an exchange deposit tag, an
+empty memo) cannot be credited: the deposit is recorded as `UNCLAIMABLE`, nothing is minted, and there is no way to
+recover it on-chain. Send a small amount first.
 :::
 
-A transfer that does not reach the 2/3 threshold within `deposit_timeout_blocks` (50,400 blocks, about 3.5 days)
-expires, and validators can then attest it afresh.
-
-### Check your deposit
-
 Your balance shows up in MetaMask, on the [EVM explorer](https://evmscan.steemvmscan.com) and on
-[SVM Scan](https://steemvmscan.com). To see the bridge record for a Steem transaction, query it by Steem transaction
-ID and operation index (usually `0`):
+[SVM Scan](https://steemvmscan.com). To see the bridge record of a Steem transfer:
 
 ```bash
-# CLI
-steemvmd query steembridge deposit-by-txid <steem-txid> 0 --node https://rpc.steemvmscan.com:443
-
-# REST
 curl https://api.steemvmscan.com/steemvm/steembridge/v1/deposit_by_txid/<steem-txid>/0
 ```
 
-The record's `status` is `DEPOSIT_STATUS_PENDING` while validators attest, then `DEPOSIT_STATUS_MINTED` (or
-`DEPOSIT_STATUS_UNCLAIMABLE` for an unusable memo). The project site [SvmApp](https://svmapp.com) also shows bridge
-activity.
-
 ## Bridging SBD
 
-SBD is bridged exactly like STEEM: send SBD to `svm.bank` with your address in the memo. It is minted as
-<ProjectValue keyword="sbd_denom" /> (18 decimals, 1:1 minus the same 0.25% fee). Bridged SBD is also an ERC-20 token
-at `0x0000000000000000000000000000000000000901` (symbol `SBD`, 18 decimals), so you can add it to MetaMask as a custom
-token and use it in contracts like any ERC-20. See [SBD ERC-20](/develop/smart-contracts/sbd-erc20).
+SBD is bridged exactly like STEEM: send SBD to `svm.bank` with your address in the memo. It arrives as
+<ProjectValue keyword="sbd_denom" /> (18 decimals, 1:1 minus the same 0.25% fee), which is also the ERC-20 token at
+`0x0000000000000000000000000000000000000901` (symbol `SBD`, 18 decimals). Add it to MetaMask as a custom token. See
+[SBD ERC-20](/develop/smart-contracts/sbd-erc20).
 
 :::note
 Gas on <ProjectValue keyword="name" /> is paid in STEEM only. If you bridge only SBD, you also need some STEEM for
@@ -73,47 +62,22 @@ gas.
 
 ## The name registration credit
 
-The <ProjectValue keyword="name" /> name service links a Steem username to an address. To register, send
-`0.001 STEEM` from the Steem account you want to link to `svm.bank` with the memo `svm-register <address>`.
-Validators attest it, and the address then confirms the link (see
-[Steem integration](/develop/smart-contracts/steem-integration)).
-
-When the registration is attested, the chain credits the STEEM you sent to that address in full (no bridge fee). This
-gives a brand-new address enough STEEM to pay the gas for confirming the name with `confirmName` from MetaMask. The
-Cosmos path, `steemvmd tx steembridge confirm-name`, is fee-exempt.
+The <ProjectValue keyword="name" /> name service links a Steem username to an address. To register, send at least
+`0.001 STEEM` from the Steem account you want to link to `svm.bank` with the memo `svm-register <address>`. When the
+validators attest it, the chain credits the STEEM you sent to that address in full (no bridge fee), so a brand-new
+address can pay the gas to confirm the name from MetaMask. See
+[Name service for dApps](/develop/smart-contracts/name-service).
 
 ## Bridge back to Steem
 
-To move STEEM back to Steem, burn it on <ProjectValue keyword="name" /> with a bridge-out request:
-
-- **From MetaMask or a contract:** call `bridgeOut(destinationSteemAccount, amountAsteem, memo)` on the `steembridge`
-  precompile at `0x0000000000000000000000000000000000000900` (STEEM only). See
+- **From MetaMask or a contract (STEEM):** call `bridgeOut(destinationSteemAccount, amountAsteem, memo)` on the
+  `steembridge` precompile at `0x0000000000000000000000000000000000000900`. See the
   [steembridge precompile](/develop/smart-contracts/precompiles/steembridge).
-- **From the CLI** (STEEM or SBD):
+- **From the CLI (STEEM or SBD):** `steemvmd tx steembridge bridge-out <steem-account> <amount> "<memo>"
+  BRIDGE_ASSET_STEEM` (or `BRIDGE_ASSET_SBD`), with the amount in `asteem` or `asbd`.
 
-    ```bash
-    steemvmd tx steembridge bridge-out <steem-account> <amount> "<memo>" BRIDGE_ASSET_STEEM \
-      --from <key> --chain-id SteemVM-Manaslu-81630 --node https://rpc.steemvmscan.com:443 \
-      --gas auto --gas-adjustment 1.5 --gas-prices 1000000000asteem
-    ```
-
-    The amount is in the asset's base denom (`asteem`, or `asbd` with `BRIDGE_ASSET_SBD`).
-
-The validators' oracle clients then pay the withdrawal from `svm.bank`, signed through the validator multisig, as one
-Steem transaction: a transfer to your Steem account carrying your memo unchanged (so an exchange deposit memo arrives
-intact) plus a `custom_json` naming the withdrawal. This usually takes minutes. The validators then attest the payout
-and the withdrawal becomes `PROCESSED`.
-
-Rules for a bridge-out:
-
-- the amount must be a whole number of millisteem (a multiple of `10^15` <ProjectValue keyword="base_denom" />);
-- the 0.25% bridge fee is deducted, and the rest is what arrives on Steem;
-- the memo is at most 256 bytes with no control characters;
-- the destination can't be `svm.bank` (sending to `null` is allowed, as a provable burn);
-- the chain never lets more of an asset be bridged out than was bridged in.
-
-If no payout is attested within `withdrawal_timeout_blocks` (50,400 blocks, about 3.5 days), the chain automatically
-refunds the net amount to the sender. Check a withdrawal with `steemvmd query steembridge get-withdrawal <id>` or
-`https://api.steemvmscan.com/steemvm/steembridge/v1/withdrawal/<id>`.
-
-For how the bridge works under the hood, see the [steembridge module](/protocol/modules/steembridge).
+The amount must be a whole number of 0.001 STEEM (a multiple of `10^15` <ProjectValue keyword="base_denom" />), the
+0.25% fee is deducted, and the memo (at most 256 bytes) reaches Steem unchanged. The validators pay the withdrawal
+from `svm.bank`, usually within minutes. If no payout is attested within `withdrawal_timeout_blocks` (50,400 blocks),
+the chain refunds the net amount automatically. All the rules are in
+[Bridge STEEM in and out](./bridge-steem.md#bridge-out-withdrawal).

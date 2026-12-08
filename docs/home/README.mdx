@@ -1,0 +1,29 @@
+---
+title: SteemVM Documentation
+---
+
+import ProjectValue from '@site/src/components/ProjectValue';
+
+# SteemVM Documentation
+
+SteemVM (Steem Virtual Machine) is an EVM-compatible Cosmos SDK chain bridged to the Steem blockchain. STEEM sent to
+the `svm.bank` gateway account on Steem is attested by the validators and minted 1:1, less a 0.25% bridge fee, as the
+chain's native gas and staking coin. SBD is bridged the same way and is an ERC-20 in the EVM.
+
+| | |
+| --- | --- |
+| EVM chain ID | <ProjectValue keyword="chain_id" /> (<ProjectValue keyword="chain_id_hex" />) |
+| Cosmos chain ID | <ProjectValue keyword="cosmos_chain_id" /> |
+| Native coin | <ProjectValue keyword="ticker" /> (base unit <ProjectValue keyword="base_denom" />, 18 decimals) |
+| EVM JSON-RPC | <ProjectValue keyword="rpc_url" /> |
+| EVM explorer | <ProjectValue keyword="evm_explorer_url" /> |
+| Cosmos explorer | <ProjectValue keyword="cosmos_explorer_url" /> |
+
+The documentation has three sections:
+
+- **[Develop](/develop)**: connect wallets, get STEEM through the bridge, deploy contracts, and use the bridge, name
+  service and price feed from Solidity.
+- **[Validate](/validate)**: run a node and a validator, operate the oracle client and the `svm.bank` multisig signer.
+- **[Protocol](/protocol)**: the modules, concepts, the `steemvmd` CLI and security.
+
+The source code is on [GitHub](https://github.com/blazeapps007/SteemVirtualMachine-EVM).

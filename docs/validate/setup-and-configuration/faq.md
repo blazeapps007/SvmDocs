@@ -118,8 +118,8 @@ SteemVM does not allow anonymous validators. The staking module is wrapped (`app
 - until the v0.0.9 upgrade, `details` carries that account's `owner`, `active` and `posting` public keys (from
   v0.0.9, `details` is free text).
 
-The rule holds on every route: a direct transaction, authz, interchain accounts, governance proposals, and the EVM
-staking precompile at `0x…0800`.
+The rule holds on every route: a direct transaction, interchain accounts, governance proposals, and the EVM
+staking precompile at `0x…0800`. Authz can't carry validator creation or edits at all.
 
 To link your account, send at least 0.001 STEEM from it to `svm.bank` on Steem with the memo
 `svm-register <your steem1… address>`. Once the validators have attested the transfer, confirm it from that address
@@ -133,8 +133,8 @@ with `steemvmd tx steembridge confirm-name <registration-id>` (fee-exempt). Chec
 <summary><b>Which Steem keys do I need?</b></summary>
 
 Only the **active** private key of your Steem account. It pays the 0.001 STEEM name registration and runs your
-oracle's `svm.bank` signer. Your account's **public** owner, active and posting keys go into your validator's
-`details`.
+oracle's `svm.bank` signer. Until the v0.0.9 upgrade height, your account's **public** owner, active and posting
+keys also go into your validator's `details`; from v0.0.9 they are no longer required.
 
 Never give the owner key, the posting key or the master password to any SteemVM tool. The oracle client refuses to
 start if one of them is configured.
@@ -269,8 +269,9 @@ weights equal to stake, using only the validator's Steem active key. See
 
 <summary><b>Do validators need to be publicly identified?</b></summary>
 
-Yes. Every SteemVM validator is a verified Steem account: its moniker is the username and its `details` carry the
-account's public keys. Anyone can read a validator's identity with
+Yes. Every SteemVM validator is a verified Steem account: its moniker is the username, ACTIVE-linked to the
+validator's operator address. Validators created before v0.0.9 also carry the account's public keys in `details`.
+Anyone can read a validator's identity with
 `steemvmd query steembridge validator-identity <steemvaloper-address>`.
 
 </details>
@@ -338,7 +339,8 @@ stake proposes about 10% of the blocks.
 | `slash_window` | 14,400 blocks (about 1 day) | 100,800 blocks (about 7 days) |
 | `slash_fraction` | 1% | 0.1% |
 
-The v0.0.9 upgrade also clears the miss counts collected before it.
+The v0.0.9 upgrade also clears the miss counts collected before it. All the details are in
+[Slashing and Jailing](./../slashing-and-jailing.md).
 
 </details>
 
@@ -456,10 +458,12 @@ of RAM are recommended. Disk use grows with the chain.
 <summary><b>What are software requirements?</b></summary>
 
 Linux with Docker and the Docker Compose plugin. The repository's scripts (`install.sh`, `new-validator.sh`,
-`update.sh`, `reset.sh`, `unjail.sh`, `fix-oracle.sh`, `update_peers.sh`) cover setup and operations. To run without
-Docker you need Go and a C compiler to build `steemvmd`, and cosmovisor.
+`update.sh`, `reset.sh`, `unjail.sh`, `fix-oracle.sh`, `update_peers.sh`) cover setup and operations; see the
+[Operator Scripts Reference](./../operations/operator-scripts.md). To run without Docker you need Go (1.26.6 or
+newer; `go.mod` pins the toolchain `go1.26.11`) and a C compiler to build `steemvmd`, and cosmovisor.
 
-In addition, validators should run monitoring and alerting for their node and oracle.
+In addition, validators should run monitoring and alerting for their node and oracle; see
+[Monitoring](./../operations/monitoring.md).
 
 </details>
 
@@ -480,6 +484,9 @@ Modest. The node gossips blocks every 6 seconds, and the oracle client polls Ste
 - Keep only the Steem **active** key on the server, in `oracle/.env` (mode 600).
 - Consider an HSM that supports ed25519 keys for the consensus key, through a KMS: YubiHSM 2, the Ledger Tendermint
   app, or a threshold signer such as [Horcrux](https://github.com/strangelove-ventures/horcrux).
+- The operator account can't sign Cosmos transactions with a Ledger: v0.0.9 doesn't support EIP-712 signing, which
+  `steemvmd tx --ledger` relies on. Use a keyring.
+- See [Backup and Migration](./../operations/backup-and-migration.md) for what to back up.
 
 </details>
 

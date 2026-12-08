@@ -25,9 +25,21 @@ No third-party indexing service officially supports SteemVM at this time. The op
 
 - SteemVM blocks are final as soon as they are committed (CometBFT consensus), so indexers need no reorg handling or
   confirmation depth.
-- Blocks come about every 6 seconds.
+- Blocks come about every 6.5 seconds.
 - `eth_getLogs` is limited to 10,000 blocks per query and 10,000 logs per response on default node settings
   (`block-range-cap`, `logs-cap`). Page through larger ranges.
-- Bridge events (deposits minted, withdrawals requested) are Cosmos events of the `steembridge` module. Withdrawals made
-  through the `steembridge` precompile also emit the EVM event `BridgeOutRequested` at
-  `0x0000000000000000000000000000000000000900`, which EVM indexers can pick up.
+- Bridge events (deposits minted, withdrawals requested) are Cosmos events of the `steembridge` module. Withdrawals
+  and name confirmations made through the `steembridge` precompile also emit EVM logs at
+  `0x0000000000000000000000000000000000000900`, which EVM indexers can pick up:
+
+  | Event | `topic0` |
+  | --- | --- |
+  | `BridgeOutRequested(address,string,uint256,string,uint64)` | `0xd342ab50d589bffc990aa7377b1d2fc268541bfdf87a84242ba3924e3135b794` |
+  | `NameConfirmed(address,uint64,string)` | `0x5ccb68f7303178e6427133b1882b36dd43a15812a4efd006560753bfe58a1ae1` |
+
+- Cosmos transactions (staking, governance, `steemvmd tx steembridge …`) and the bridge's mints, refunds and fee
+  split happen outside the EVM. They change balances without an EVM transaction or log, so an index built only from
+  EVM logs and traces will not explain every balance change. Index the CometBFT `block_results` events too, or read
+  balances directly.
+- Price-feed updates are the Cosmos event `exchange_rate_update` (attributes `pair`, `exchange_rate`), emitted in
+  the last block of each 600-block vote period.

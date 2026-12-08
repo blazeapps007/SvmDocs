@@ -3,6 +3,11 @@ sidebar_position: 1
 ---
 # Overview
 
+:::tip v0.0.9 upgrade
+Mainnet runs v0.0.8. v0.0.9 is its first in-place upgrade, set by governance proposal #3. Stage it early and vote:
+see [Upgrade to v0.0.9](./upgrade-to-v0-0-9.md).
+:::
+
 ## How validation works
 
 SteemVM is a Cosmos SDK chain secured by [CometBFT](https://github.com/cometbft/cometbft) (formerly Tendermint)
@@ -59,19 +64,20 @@ Validators can be slashed and jailed in two ways:
   A validator whose combined score falls below 50%, or that misses every bridge event or every price period in a
   window, is slashed and jailed. From v0.0.9 the window is 14,400 blocks (about 1 day) and the slash is 1%.
 
-Slashing applies to the whole stake, including STEEM delegated by others. See the
-[Validator FAQ](./setup-and-configuration/faq.md) for the exact rules and how to unjail.
+Slashing applies to the whole stake, including STEEM delegated by others. See
+[Slashing and Jailing](./slashing-and-jailing.md) for the exact rules and how to unjail.
 
 ## Hardware
 
-Mainnet validators run on ordinary cloud servers (for example a DigitalOcean Droplet). The installer warns if the
-server has less than:
+Mainnet validators run on ordinary cloud servers (for example a DigitalOcean Droplet). The validator guide asks for
+at least:
 
 * 2 vCPU
 * 4 GB of RAM
 * 80 GB of SSD storage
 
-4 vCPU and 8 GB of RAM are recommended. The chain grows over time, so plan to add disk as it does.
+4 vCPU and 8 GB of RAM are recommended. `install.sh` warns if the server has less than about 3.5 GB of RAM or less
+than 40 GB of free disk; it doesn't check the CPU. The chain grows over time, so plan to add disk as it does.
 
 ### Supported OS
 
@@ -101,6 +107,20 @@ Seek legal advice before running a validator.
 
 Your Steem account is your public identity as a validator and delegators will look it up, so keep its profile up to
 date and announce your validator on Steem.
+
+## This Section
+
+| Page | What it covers |
+|---|---|
+| [Join Mainnet](./mainnet.mdx) | One-command install, `new-validator.sh`, the manual Docker Compose path, running from source |
+| [Upgrade to v0.0.9](./upgrade-to-v0-0-9.md) | Staging, voting on proposals #2 and #3, what happens at the height |
+| [Run the Oracle Client](./oracle.mdx) | The three oracle duties, `oracle/.env`, the Go, Python and JS clients |
+| [The svm.bank Multisig](./svm-bank-multisig.md) | How validators co-sign the Steem gateway account |
+| [Slashing and Jailing](./slashing-and-jailing.md) | x/slashing and x/oracle rules, parameters, unjailing |
+| [Setup & Configuration](./setup-and-configuration/run-a-validator.md) | Validator operations, config files, state sync, mempool, FAQ |
+| [Operations](./operations/operator-scripts.md) | Operator scripts, monitoring, troubleshooting, backups, public RPC nodes |
+| [Security](./security/index.md) | Keys, KMS, sentry nodes, checklist |
+| [Upgrades](./upgrades/index.md) | cosmovisor, `update.sh`, the list of upgrades, rollback |
 
 The validator guide in the repository is the reference for every step:
 [`Instructions/README.md`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/Instructions/README.md).

@@ -72,6 +72,10 @@ The scripts do all of this for you:
 - `./update.sh --resync` does the same for a broken node (corrupt data, app hash mismatch, too far behind) on the
   binary the chain runs today.
 
+After the v0.0.9 upgrade height, use `./update.sh --resync` rather than `./reset.sh`: `reset.sh` points cosmovisor at
+the genesis binary and the image's binary, which is still v0.0.8 while the compose default stays on v0.0.8. See
+[Upgrade to v0.0.9](../upgrade-to-v0-0-9.md).
+
 Use the manual steps below only if you want to understand or control each step.
 :::
 

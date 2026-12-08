@@ -1,5 +1,5 @@
 ---
-sidebar_position: 4
+sidebar_position: 5
 ---
 
 # The svm.bank Multisig
@@ -147,6 +147,20 @@ Operating notes:
   (50) and `ORACLE_MULTISIG_PAYOUT_MARGIN_BLOCKS` (14,400) are rules every signer must agree on. Leave the defaults.
 - **Optional caps.** `ORACLE_MULTISIG_MAX_PER_TX_STEEM` / `_SBD` make your signer abstain on payouts above a limit.
 - **Start with a dry run** if you want to watch the signer's decisions before it publishes anything.
+- **Vote only.** `ORACLE_MULTISIG_PROPOSE=false` stops your signer from proposing, and `ORACLE_MULTISIG_EXECUTE=false`
+  from broadcasting ready proposals. Both default to `true`; `ORACLE_MULTISIG_INTERVAL` (default `10s`) sets the pass
+  interval.
+- **Moving the signer.** If you move the oracle to another server without its `oracle-data` volume, wait until the old
+  signer has been stopped for over an hour before starting the new one. See
+  [Backup and Migration](./operations/backup-and-migration.md).
+
+| Signer log line | Meaning |
+|---|---|
+| `svm.bank signer ready` | Started: the key, account and vectors checked out |
+| `svm.bank signer: init failed, retrying` | A start-up check failed (key, account, Steem RPC); it retries every 30 seconds |
+| `svm.bank: propose`, `svm.bank: published` | It proposed, or published its votes in `posting_json_metadata` |
+| `svm.bank: executed` | It broadcast a proposal that reached the threshold |
+| `svm.bank signer: no Steem node serves svm.bank's account history; rebuilding it from blocks` | Slower, but works. Add nodes that serve account history to `ORACLE_STEEM_RPCS` |
 
 ## Trust Model
 

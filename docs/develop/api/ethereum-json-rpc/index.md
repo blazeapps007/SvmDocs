@@ -140,9 +140,12 @@ refused with `syncing subscription is not implemented`.
 
 ### Gas and fees
 
-`eth_gasPrice` on SteemVM returns the base fee plus a suggested tip. The base fee never drops below the 1 gwei
-floor (`1000000000` asteem); since blocks have no gas limit, it stays at that floor. All values are in `asteem`, the
-18-decimal base unit of STEEM, which plays the role of wei: `1 STEEM = 10^18 asteem`.
+`eth_gasPrice` on SteemVM returns the base fee plus a suggested tip (1.125 gwei on mainnet). The base fee never drops
+below the 1 gwei floor (`1000000000` asteem); since blocks have no gas limit, it stays at that floor. All values are in
+`asteem`, the 18-decimal base unit of STEEM, which plays the role of wei: `1 STEEM = 10^18 asteem`. A transaction is
+charged for at least half of its gas limit, and from the v0.0.9 upgrade no transaction may have a gas limit above
+16,777,216. See [Gas and fees](/develop/smart-contracts/gas-and-fees) and
+[Differences from Ethereum](/develop/differences-from-ethereum).
 
 ### Block tags and finality
 

@@ -1,5 +1,5 @@
 ---
-sidebar_position: 1
+sidebar_position: 2
 ---
 
 # List of Upgrades
@@ -37,6 +37,10 @@ Mainnet's first in-place upgrade, run by cosmovisor. No resync and no new genesi
   destroys nothing, and skips any transfer that can't be made.
 - **Node hardening**: a running node holds no account keys, `allow-insecure-unlock` is off by default, and custom
   JavaScript tracers are off unless `json-rpc.enable-custom-js-tracers` is set.
+- **Cosmos SDK v0.54.4 → v0.54.5**, built with Go 1.26.11 (`klauspost/compress` v1.20.5, `golang.org/x/crypto`
+  v0.60.0).
+- **Validator details are free text**: `MsgCreateValidator` and `MsgEditValidator` still need the moniker to be an
+  active name link owned by the operator, but no longer need `owner/active/posting=STM...` keys in `details`.
 - **Images**: `steemblazer/steemvmd:v0.0.9` and `steemblazer/steemvm-oracle-{go,python,js}:v0.0.9`. The v0.0.9 oracle
   clients work with the chain before and after the upgrade, poll Steem every 15 seconds, and also attest deposits
   other validators already confirmed if they are less than 24 hours old.
@@ -50,7 +54,9 @@ git checkout release/v0.0.9
 ```
 
 Switch branches with `git checkout` first: v0.0.8's own `update.sh`, given the new branch, would reset and re-sync the
-node. See [Automated Upgrades](./automated-upgrades#upgrading-from-v008-to-v009). Release notes:
+node. Governance proposal #2 (a 7-day regular voting period, vote ends 8 December 2026 at 23:49 UTC) comes first;
+proposal #3 then schedules the upgrade. See [Upgrade to v0.0.9](../upgrade-to-v0-0-9.md) for the full guide and
+[Automated Upgrades](./automated-upgrades.md#upgrading-from-v008-to-v009). Release notes:
 [`Post.md`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/Post.md).
 
 ### v0.0.8

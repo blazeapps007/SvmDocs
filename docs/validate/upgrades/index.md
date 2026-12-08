@@ -27,7 +27,7 @@ Validators can also choose how to manage an upgrade:
 
 It stages the scheduled version for cosmovisor, moves your oracle client to the new release, and never resets or
 re-syncs your node. Coming from v0.0.8, switch branches with git first; see
-[Automated Upgrades](./automated-upgrades.md#upgrading-from-v008-to-v009).
+[Upgrade to v0.0.9](../upgrade-to-v0-0-9.md).
 :::
 
 ## Planned Upgrades
@@ -48,8 +48,10 @@ release version (for example `v0.0.9`) and must match three things exactly:
 
 :::tip
 All governance proposals, including software upgrades, need to wait for the voting period to conclude before the
-upgrade can be executed. On SteemVM the voting period is 2 days (1 day for an expedited proposal). The minimum deposit
-is 10 STEEM (50 STEEM expedited).
+upgrade can be executed. Mainnet's genesis set a voting period of 2 days (1 day for an expedited proposal).
+Governance proposal #2, whose vote ends on 8 December 2026 at 23:49 UTC, raises the regular voting period to 7 days and
+changes nothing else. The minimum deposit is 10 STEEM (50 STEEM expedited), and the deposit period is 2 days. Check the
+current values with `steemvmd query gov params`.
 :::
 
 If the proposal passes, the upgrade `Plan` is persisted to the chain state and scheduled at the given height. At that

@@ -1,5 +1,5 @@
 ---
-sidebar_position: 3
+sidebar_position: 4
 ---
 
 # Run the Oracle Client
@@ -106,17 +106,27 @@ Main settings:
 | Variable | Default | Meaning |
 |---|---|---|
 | `ORACLE_PRIVATE_KEY` / `ORACLE_MNEMONIC` | none | The validator's SteemVM key, exactly one of the two |
-| `ORACLE_START_BLOCK` | `latest` | Where a new client starts scanning Steem. Never below the chain's Steem anchor |
+| `ORACLE_START_BLOCK` | `latest` in the template and scripts | Where a client without a saved cursor starts scanning Steem: a block number, or `latest` for Steem's current tip. Unset, it starts at the chain's Steem anchor. Never below the anchor |
 | `ORACLE_STEEM_RPC` | `https://api.steemit.com` | Steem node |
-| `ORACLE_STEEM_RPCS` | none | More Steem nodes, comma-separated, your own first. Reads are spread over all of them and a failing node is skipped for a while |
+| `ORACLE_STEEM_RPCS` | none | More Steem nodes, comma-separated, your own first. Reads are spread over all of them and a failing node is skipped for a while. List nodes that serve account history first |
 | `ORACLE_SBD_SYMBOL` | `SBD` | Set empty to attest STEEM only |
-| `ORACLE_GAS_PRICES` | `1000000000asteem` | Gas price for price-feed transactions |
+| `ORACLE_NODE_RPC` | `http://steemvm:26657` | CometBFT RPC of your node (Go client) |
+| `ORACLE_NODE_REST` | `http://steemvm:1317` | REST API of your node (Python and JS clients) |
+| `ORACLE_STATE_DIR` | `/oracle-data` | Where the scan cursor, price-feed commit and signer state live |
+| `ORACLE_POLL_INTERVAL` | `15s` | How often the client polls Steem |
+| `ORACLE_MAX_BLOCKS` | `100` | Most Steem blocks scanned per cycle |
+| `ORACLE_GAS_PRICES` | `1000000000asteem` | Gas price for price-feed transactions. Set empty to turn the price feed off (a missed duty) |
 | `ORACLE_PRICE_SOURCE` | `cmc` | `cmc` or `coingecko` |
 | `ORACLE_CMC_API_KEY` | none | Required when the source is `cmc`. A missing key means missed price duty |
+| `ORACLE_CMC_BASE_URL` | `https://pro-api.coinmarketcap.com` | CoinMarketCap API |
 | `ORACLE_COINGECKO_API_KEY` | none | Optional; the public endpoint works without a key at a lower rate limit |
+| `ORACLE_COINGECKO_BASE_URL` | `https://api.coingecko.com` | Set `https://pro-api.coingecko.com` for a pro-tier key |
 | `ORACLE_MULTISIG_ENABLED` | `false` | Turns on the `svm.bank` signer (the scripts set `true`) |
 | `ORACLE_STEEM_ACTIVE_WIF` | none | Your Steem active key. Required when the signer is on |
 | `ORACLE_MULTISIG_DRY_RUN` | `false` | Log every signer decision, publish nothing |
+
+The signer's own settings (`ORACLE_MULTISIG_INTERVAL`, `_PROPOSE`, `_EXECUTE`, the per-payout caps and the shared
+rules) are described in [The svm.bank Multisig](./svm-bank-multisig.md#running-the-signer).
 
 The full list, including the signer's rules, is in
 [`oracle/.env.example`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/oracle/.env.example)
@@ -147,6 +157,41 @@ Before it attests anything, the client fetches the chain's Steem anchor block (`
 differ it attests nothing and logs `steem anchor mismatch`. Nothing from Steem blocks before the anchor can ever be
 attested.
 
+If `oracle/.env` has no validator key yet, the client restart-loops with `provide the signing key via
+ORACLE_PRIVATE_KEY (hex) or ORACLE_MNEMONIC`; the node is unaffected.
+
+### State and switching clients
+
+The `oracle-data` volume holds the client's state, in the same format for all three clients:
+
+| File | Holds |
+|---|---|
+| `steem_relayer_state.json` | The Steem scan cursor, `{"last_scanned_block": …}` |
+| `price_feeder_state.json` | The pending price commit (period, salt, rates) to reveal next period |
+| `svm_bank_history.json` | The signer's index of `svm.bank`'s history; deleting it only triggers a rescan |
+| `svm_bank_approvals.json` | The signer's write-ahead approval journal. Never delete it while the signer may still run |
+| `svm_bank_signer.lock` | The lock that allows one signer per volume |
+
+Because the files are shared, you can switch language without losing progress: stop one profile, start the other.
+
+```bash
+docker compose --profile go stop oracle-go
+docker compose --profile python up -d
+```
+
+### Updating the client
+
+`./update.sh` moves the oracle you run to the current release's image and checks that it stays up for 20 seconds.
+By hand:
+
+```bash
+docker compose --profile go pull oracle-go
+docker compose --profile go up -d oracle-go
+```
+
+Keep the image tags in `docker-compose.yml` as shipped; don't pin `ORACLE_GO_IMAGE`, `ORACLE_PYTHON_IMAGE` or
+`ORACLE_JS_IMAGE` in the repository-root `.env`.
+
 ## Health Checks
 
 Watch the client's log and the chain's view of your work:
@@ -167,7 +212,12 @@ Things to check regularly:
 - the validator account has some liquid STEEM for price-feed gas;
 - your Steem account has Resource Credits, because the `svm.bank` signer publishes its votes in your Steem account's
   metadata;
-- your validator is bonded and not jailed (`steemvmd query staking validator <valoper>`).
+- your validator is bonded and not jailed (`steemvmd query staking validator <valoper>`);
+- the scan cursor is close to Steem's last irreversible block
+  (`docker exec steemvm-oracle-go cat /oracle-data/steem_relayer_state.json`).
+
+See [Monitoring](./operations/monitoring.md#oracle-health) for the full set of checks, and
+[Troubleshooting](./operations/troubleshooting.md#oracle) for the common errors.
 
 ## Fixing a Stuck Oracle
 
@@ -218,7 +268,8 @@ why you are jailed, fixes the oracle, catches its scan cursor up and sends the u
 ./unjail.sh --install-cron   # every 10 min: unjail as soon as possible, keep the oracle caught up
 ```
 
-See the [Validator FAQ](./setup-and-configuration/faq) for the other jail types.
+See [Slashing and Jailing](./slashing-and-jailing.md) for the full rules, the other jail types and a note on
+`unjail.sh`'s `SLASH_WINDOW` after v0.0.9.
 
 ## Manual Commands
 

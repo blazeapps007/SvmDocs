@@ -1,3 +1,7 @@
+---
+sidebar_position: 1
+---
+
 # Wallet Integration
 
 import ProjectValue from '@site/src/components/ProjectValue';
@@ -51,6 +55,50 @@ await window.ethereum.request({
 STEEM is the network's native currency, so MetaMask shows it like ETH. Bridged SBD is an ERC-20 token: users add it
 as a custom token with the address `0x0000000000000000000000000000000000000901` (symbol `SBD`, 18 decimals).
 
+A dApp can ask MetaMask to track SBD with
+[`wallet_watchAsset`](https://docs.metamask.io/wallet/reference/json-rpc-methods/wallet_watchasset/):
+
+```js
+await window.ethereum.request({
+  method: "wallet_watchAsset",
+  params: {
+    type: "ERC20",
+    options: { address: "0x0000000000000000000000000000000000000901", symbol: "SBD", decimals: 18 },
+  },
+});
+```
+
+Before sending a transaction, check that the wallet is on the right network: `eth_chainId` must return
+`0x13ede`. If it does not, call `wallet_switchEthereumChain` with `chainId: "0x13ede"`, and fall back to
+`wallet_addEthereumChain` when the wallet answers with error code `4902` (unknown chain).
+
+### viem and wagmi
+
+Define the chain once with viem's `defineChain` and pass it to your clients or to wagmi's `chains` list:
+
+```ts
+import { defineChain } from "viem";
+
+export const steemvm = defineChain({
+  id: 81630,
+  name: "SteemVM",
+  nativeCurrency: { name: "STEEM", symbol: "STEEM", decimals: 18 },
+  rpcUrls: {
+    default: {
+      http: ["https://evm.steemvmscan.com"],
+      webSocket: ["wss://evm-ws.steemvmscan.com"],
+    },
+  },
+  blockExplorers: {
+    default: { name: "SVM EVM Scan", url: "https://evmscan.steemvmscan.com" },
+  },
+});
+```
+
+SteemVM has no Multicall3 contract at the usual address (the chain has no preinstalled contracts), so leave
+`contracts.multicall3` out of the chain definition unless you deploy one yourself, and don't rely on viem's
+`multicall` action without it.
+
 ## Keplr
 
 <ProjectValue keyword="name" /> (<ProjectValue keyword="cosmos_chain_id" />) is listed in the
@@ -68,7 +116,19 @@ Add <ProjectValue keyword="name" /> to Keplr.
 :::
 
 A dApp can do the same with Keplr's `experimentalSuggestChain`, passing the configuration from the registry entry,
-then `window.keplr.enable("SteemVM-Manaslu-81630")`.
+then `window.keplr.enable("SteemVM-Manaslu-81630")`. With the registry features, Keplr signs Cosmos
+transactions with the account's `eth_secp256k1` key and broadcasts them through the chain's public RPC and REST
+endpoints. Cosmos transactions need a fee of at least 1 gwei per gas (`1000000000asteem`).
+
+## Ledger and hardware wallets
+
+- **EVM transactions:** a hardware wallet connected through MetaMask signs ordinary Ethereum transactions, which
+  SteemVM accepts like any other EIP-155 transaction. This covers transfers, contract calls and every precompile,
+  including staking, governance and `bridgeOut`.
+- **Cosmos transactions:** not supported with a Ledger. Hardware wallets sign Cosmos transactions for
+  `eth_secp256k1` chains with EIP-712, and SteemVM does not verify EIP-712-signed Cosmos transactions. Keplr also
+  refuses Ledger accounts for this chain. Use the EVM precompiles from MetaMask instead, or a software key for
+  Cosmos-only operations such as bridging SBD out.
 
 ## Other wallets
 
@@ -80,6 +140,6 @@ keys with coin type 60: a Cosmos wallet that uses coin type 118 shows a differen
 Wallets estimate gas through the JSON-RPC (`eth_estimateGas`) as on any EVM chain. On
 <ProjectValue keyword="name" /> gas is paid in STEEM: the minimum gas price is 1 gwei (`1000000000asteem`), and
 because blocks have no gas limit the EIP-1559 base fee stays at that floor. The Keplr registry entry suggests
-1, 1.25 and 1.5 gwei as low, average and high gas prices. [Gas and Fees](/protocol/concepts/gas-and-fees) breaks down
-these concepts in more detail, and the [feemarket](/protocol/modules/feemarket) module page describes how the base fee
-is set.
+1, 1.25 and 1.5 gwei as low, average and high gas prices. A transaction is charged for at least half of its gas
+limit, so keep the limit close to the estimate. [Gas and fees for developers](/develop/smart-contracts/gas-and-fees)
+has the details, and the [feemarket](/protocol/modules/feemarket) module page describes how the base fee is set.

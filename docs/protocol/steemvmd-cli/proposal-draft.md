@@ -14,12 +14,13 @@ Current governance parameters on mainnet:
 | --- | --- |
 | Minimum deposit | 10 STEEM (`10000000000000000000asteem`) |
 | Deposit period | 2 days |
-| Voting period | 2 days |
+| Voting period | 2 days; 7 days if proposal 2 passes (its vote ends 2026-12-08 23:49 UTC) |
 | Quorum / threshold / veto | 33.4% / 50% / 33.4% |
 | Expedited proposals | 1-day voting, 66.7% threshold, 50 STEEM minimum deposit |
 
 The gov module account, the `authority` of every `MsgUpdateParams` and `MsgSoftwareUpgrade`, is
-`steem10d07y265gmmuvt4z0w9aw880jnsr700jvhcqmf`. Check the live values with `steemvmd q gov params`.
+`steem10d07y265gmmuvt4z0w9aw880jnsr700jvhcqmf`. Check the live values with `steemvmd q gov params`. Every parameter,
+what governance controls and the proposal history are on the [Governance](../modules/gov.md) page.
 
 ## Command Syntax
 
@@ -151,8 +152,10 @@ The resulting message looks like this in a proposal file:
 }
 ```
 
-Pick a height far enough ahead to cover the 2-day deposit and voting periods plus time for operators to stage the
-new binary (~6 s blocks: about 14,400 blocks a day). Once the proposal passes, operators stage the release with
+Pick a height far enough ahead to cover the deposit period and the voting period (7 days once proposal 2 has
+passed) plus time for operators to stage the new binary (~6 s blocks: about 14,400 blocks a day). For v0.0.9 the
+height is planned about 5 days after the end of its 7-day vote. What the v0.0.9 handler does is on the
+[Upgrades](../modules/upgrade.md#v009) page. Once the proposal passes, operators stage the release with
 `update.sh` and cosmovisor switches binaries at the height. See [Upgrades](/validate/upgrades).
 
 ## Voting

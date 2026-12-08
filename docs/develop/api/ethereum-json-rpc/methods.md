@@ -140,14 +140,27 @@ release a node runs.
 
 ### `web3_sha3`
 
-Returns Keccak-256 (not the standardized SHA3-256) of the given data.
+Returns Keccak-256 (not the standardized SHA3-256) of its parameter.
+
+:::caution
+Unlike go-ethereum, cosmos/evm hashes the parameter **as a text string**, without hex-decoding it
+(`crypto.Keccak256(hexutil.Bytes(input))` on the raw string in `rpc/namespaces/ethereum/web3/api.go`). Passing
+`"0x68656c6c6f20776f726c64"` returns the hash of those 24 characters, not of the bytes `hello world`. To hash bytes,
+hash locally (`ethers.keccak256`, viem's `keccak256`, `cast keccak`).
+:::
 
 #### Parameters (1)
 
-- input `hexutil.Bytes` (required)
+- input `string` (required), hashed as UTF-8 text
 
 ```json
-// Request ("hello world")
+// Request: hashes the 11 characters "hello world"
+curl -X POST --data '{"jsonrpc":"2.0","method":"web3_sha3","params":["hello world"],"id":1}' -H "Content-Type: application/json" https://evm.steemvmscan.com
+
+// Result: keccak256("hello world")
+{"jsonrpc":"2.0","id":1,"result":"0x47173285a8d7341e5e972fc677286384f802f8ef42a5ec5f03bbfa254cb01fad"}
+
+// Request: a hex string is NOT decoded; this hashes the 24 characters "0x68656c6c6f20776f726c64"
 curl -X POST --data '{"jsonrpc":"2.0","method":"web3_sha3","params":["0x68656c6c6f20776f726c64"],"id":1}' -H "Content-Type: application/json" https://evm.steemvmscan.com
 
 // Result
@@ -245,7 +258,9 @@ curl -X POST --data '{"jsonrpc":"2.0","method":"eth_gasPrice","params":[],"id":1
 
 ### `eth_maxPriorityFeePerGas`
 
-Returns the suggested EIP-1559 priority fee (tip) in `asteem`. The result below is 0.125 gwei.
+Returns the suggested EIP-1559 priority fee (tip) in `asteem`. cosmos/evm computes it as
+`baseFee × (elasticity_multiplier − 1) / base_fee_change_denominator`, which is 0.125 gwei with SteemVM's
+parameters (1 gwei × 1 / 8).
 
 ```json
 // Request
@@ -585,6 +600,9 @@ The three words are `rate` (`0x7dcf35763f9cad` = 0.035412… with 18 decimals), 
 ### `eth_estimateGas`
 
 Returns an estimate of the gas required to send the transaction. A plain STEEM transfer costs `0x5208` (21000).
+The node caps the estimate at its `gas-cap` (25,000,000 in the shipped `app.toml`) and, from the v0.0.9 upgrade, at
+the Osaka per-transaction limit of 16,777,216. Send with a limit close to the estimate: SteemVM charges at least half
+the gas limit (`min_gas_multiplier` 0.5).
 
 #### Parameters
 

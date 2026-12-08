@@ -9,29 +9,53 @@ import ProjectValue from '@site/src/components/ProjectValue';
 This section covers how to connect to <ProjectValue keyword="name" />, deploy contracts and use the chain's
 Steem-specific features. It applies whether you are building a new dApp or porting one from another EVM chain.
 
-1. Connecting to [<ProjectValue keyword="name" /> mainnet](/develop/mainnet) and its
-   [public endpoints](/develop/api/networks)
-2. Building and deploying [EVM Smart Contracts](/develop/smart-contracts)
-3. Bridging [STEEM onto <ProjectValue keyword="name" />](/develop/get-steem) by bridging it from Steem
-4. Integrating [wallets](/develop/wallet-integration) (MetaMask and Keplr) into your frontend
-5. Developer [tools](/develop/tools)
+1. Connect to [mainnet](/develop/mainnet) and its [public endpoints](/develop/api/networks), and read the
+   [differences from Ethereum](/develop/differences-from-ethereum).
+2. Set up [wallets](/develop/wallet-integration) (MetaMask, Keplr) for yourself and your users.
+3. [Get STEEM](/develop/get-steem) by bridging it from Steem, and learn the
+   [bridge rules](/develop/get-steem/bridge-steem) your users will meet.
+4. Build and deploy [smart contracts](/develop/smart-contracts), starting with the
+   [deploy and verify tutorial](/develop/smart-contracts/tutorial-deploy-verify).
+5. Use the Steem features from Solidity: the [steembridge](/develop/smart-contracts/precompiles/steembridge) and
+   [oracledata](/develop/smart-contracts/precompiles/oracledata) precompiles, the
+   [name service](/develop/smart-contracts/name-service) and [SBD as an ERC-20](/develop/smart-contracts/sbd-erc20).
+6. Read chain data through the [APIs](/develop/api), [block explorers](/develop/block-explorers) and
+   [indexers](/develop/graphs-indexers), and test on a [local chain](/develop/testnet).
+
+## Quick facts
+
+| | |
+| --- | --- |
+| EVM chain ID | <ProjectValue keyword="chain_id" /> (<ProjectValue keyword="chain_id_hex" />) |
+| Cosmos chain ID | <ProjectValue keyword="cosmos_chain_id" /> |
+| Native coin | <ProjectValue keyword="ticker" />, base unit <ProjectValue keyword="base_denom" /> (18 decimals) |
+| EVM JSON-RPC | <ProjectValue keyword="rpc_url" />, WebSocket `wss://evm-ws.steemvmscan.com` |
+| Cosmos REST / CometBFT RPC | <ProjectValue keyword="rest_url" /> / <ProjectValue keyword="cosmos_rpc_url" /> |
+| Explorers | <ProjectValue keyword="evm_explorer_url" /> (EVM), <ProjectValue keyword="cosmos_explorer_url" /> (Cosmos) |
+| Block time and finality | about 6.5 s, final once committed |
+| Gas price | 1 gwei floor; base fee stays at the floor |
+| Steem gateway account | `svm.bank` |
+| Bridge fee | 0.25% on deposits and bridge-outs |
+| Precompiles | `0x…0900` bridge and names, `0x…0901` SBD ERC-20, `0x…0902` prices, plus staking, distribution, gov, bank, IBC |
 
 ## Why build on SteemVM
 
 Steem is a fast, fee-less social blockchain, but it has no virtual machine: you cannot write smart contracts against
 STEEM. <ProjectValue keyword="name" /> (Steem Virtual Machine) fills that gap. STEEM sent to the
 [`@svm.bank`](https://steemitwallet.com/@svm.bank) gateway account on Steem is attested by
-<ProjectValue keyword="name" />'s validators and minted 1:1 as <ProjectValue keyword="base_denom" />, the chain's native
-gas and staking token. SBD is bridged the same way, as <ProjectValue keyword="sbd_denom" />. From there it behaves like
-any EVM-native asset: send it from MetaMask, use it in Solidity contracts, stake it, or bridge it back out to Steem.
+<ProjectValue keyword="name" />'s validators and minted 1:1 (less a 0.25% bridge fee) as
+<ProjectValue keyword="base_denom" />, the chain's native gas and staking token. SBD is bridged the same way, as
+<ProjectValue keyword="sbd_denom" />. From there it behaves like any EVM-native asset: send it from MetaMask, use it in
+Solidity contracts, stake it, or bridge it back out to Steem.
 
-- **Ethereum-compatible.** The chain runs a full EVM ([cosmos/evm](https://github.com/cosmos/evm)
-  <ProjectValue keyword="cosmos_evm_version" />) with the standard Ethereum JSON-RPC, so Solidity, Hardhat, Foundry,
-  Remix, ethers.js and MetaMask work as they do on any EVM chain. The EVM chain ID is
-  <ProjectValue keyword="chain_id" /> (<ProjectValue keyword="chain_id_hex" />).
+- **Ethereum-compatible.** The chain runs a full EVM ([cosmos/evm](https://github.com/cosmos/evm)) with the standard
+  Ethereum JSON-RPC, so Solidity, Hardhat, Foundry, Remix, ethers.js, viem and MetaMask work as they do on any EVM
+  chain. Mainnet runs release <ProjectValue keyword="mainnet_version" />; release
+  <ProjectValue keyword="latest_version" /> moves it to cosmos/evm <ProjectValue keyword="cosmos_evm_version" /> and
+  the Osaka rules at its upgrade height.
 - **Steem accounts are first-class.** A name service links a Steem username to a chain address, verified by validator
   attestation and confirmed by the address owner. Contracts can resolve a Steem username on-chain through the
-  `steembridge` precompile. See [Steem integration](/develop/smart-contracts/steem-integration).
+  `steembridge` precompile. See [Name service for dApps](/develop/smart-contracts/name-service).
 - **On-chain Steem prices.** Validators run a commit-reveal price feed for STEEM/USD, SBD/USD, the STEEM/SBD internal
   market and Steem's witness feed price, readable from Solidity. See [Oracles](/develop/oracles).
 - **Cosmos underneath.** <ProjectValue keyword="name" /> is a Cosmos SDK chain with CometBFT consensus. Precompiled

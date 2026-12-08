@@ -24,7 +24,7 @@ stores the pending transactions and builds block proposals from them:
   longer proposed.
 
 SteemVM supports [EIP-1559](https://eips.ethereum.org/EIPS/eip-1559) EVM transactions through its
-[feemarket module](./../../protocol/modules/feemarket): a base fee plus a priority tip. The block gas limit is
+[feemarket module](/protocol/modules/feemarket): a base fee plus a priority tip. The block gas limit is
 unlimited (`max_gas = -1`), so the base fee stays at the 1 gwei floor.
 
 ## Configuration
@@ -94,6 +94,11 @@ The EVM pool's limits live in `app.toml`. The shipped values:
 
 Independently of these, the node rejects transactions below its `minimum-gas-prices` (`1000000000asteem`, 1 gwei),
 except the fee-exempt validator attestations and name confirmations.
+
+`app.toml` also has a top-level `[mempool]` section with `max-txs = 0`. `steemvmd start` ignores it: cosmos/evm's
+start command always sets `--mempool.max-txs=0`, which enables the app-side mempool that `config.toml`'s
+`type = "app"` requires. `-1` would mean "disabled", and passed as a flag (`--mempool.max-txs=-1`) it makes the node
+refuse to start. Leave it at `0`.
 
 :::tip
 Remember to **restart** the node for the changes to take effect.

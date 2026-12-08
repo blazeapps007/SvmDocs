@@ -101,6 +101,17 @@ resetting and re-syncing your node.
 Your node keeps running v0.0.8 and switches to v0.0.9 by itself at the height. Your oracle moves to the v0.0.9 client
 right away; it works with both versions.
 
+If the release branch gets new commits before the height (a rebuilt image, for example), re-stage it from the same
+checkout:
+
+```bash
+git pull
+./update.sh --stage v0.0.9
+```
+
+The full walkthrough, with the vote command, checks before and after the height, and the halted-node recovery, is in
+[Upgrade to v0.0.9](../upgrade-to-v0-0-9.md).
+
 ### Only for a broken node: `--resync`
 
 `./update.sh --resync` is for corrupt data, an app hash mismatch, or a node too far behind to catch up from peers. A

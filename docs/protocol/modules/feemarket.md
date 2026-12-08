@@ -199,8 +199,9 @@ The EVM JSON-RPC methods `eth_gasPrice`, `eth_maxPriorityFeePerGas` and `eth_fee
 The fee market is enforced in the ante handler:
 
 - **Cosmos transactions** go through SteemVM's own Cosmos ante chain (`app/ante_steembridge.go`, a fork of
-  cosmos/evm's). Its `MinGasPriceDecorator` rejects a transaction whose fee is below `min_gas_price × gas`, and the
-  fee deduction uses cosmos/evm's dynamic fee checker. Qualifying validator attestations and name confirmations skip
+  cosmos/evm's). Its `MinGasPriceDecorator` rejects a transaction whose fee is below `min_gas_price × gas`. The
+  fee deduction uses the Cosmos SDK's default fee checker, not cosmos/evm's dynamic one (see
+  [Ante handler](ante.md#fees)). Qualifying validator attestations and name confirmations skip
   these fee steps.
 - **Ethereum transactions** go through cosmos/evm's EVM ante handler, which checks that the fee cap covers the base
   fee and that the sender can pay the full gas cost, then deducts the fee.

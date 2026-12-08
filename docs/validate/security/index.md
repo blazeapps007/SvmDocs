@@ -34,6 +34,9 @@ with access to the host can read the keyring and `oracle/.env`: lock the host do
 only what it needs. `new-validator.sh` accepts `KEYRING=file` or `KEYRING=os` for a password-protected keyring, but the
 `unjail.sh` cron can only sign with the `test` keyring.
 
+A Ledger can't hold the validator account key: v0.0.9 doesn't support EIP-712 signing of Cosmos transactions, which
+`steemvmd tx --ledger` relies on.
+
 ## Horcrux
 
 Horcrux is a [multi-party-computation (MPC)](https://en.wikipedia.org/wiki/Secure_multi-party_computation)
@@ -133,6 +136,9 @@ disaster. Back up:
 2. The validator account's mnemonic. `new-validator.sh` writes it to `validator-mnemonic.txt` in the repository root
    (mode 600); move a copy offline. See [Key Management](/protocol/concepts/key-management).
 3. `oracle/.env`, or at least the values you can't re-create.
+
+[Backup and Migration](../operations/backup-and-migration.md) lists every item, how to copy the oracle's state volume,
+and how to move a validator to a new server safely.
 
 :::danger
 Never run two nodes with the same `priv_validator_key.json`. Restoring a backup onto a new server while the old one

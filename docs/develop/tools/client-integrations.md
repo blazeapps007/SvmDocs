@@ -43,7 +43,35 @@ const [addr] = await bridge.resolveName("alice");
 console.log(addr); // the SteemVM address linked to @alice, or the zero address
 ```
 
-See the [list of precompiles](/develop/smart-contracts/list-precompiles) for the interfaces.
+The same lookup with viem:
+
+```ts
+import { createPublicClient, defineChain, http, parseAbi } from "viem";
+
+const steemvm = defineChain({
+  id: 81630,
+  name: "SteemVM",
+  nativeCurrency: { name: "STEEM", symbol: "STEEM", decimals: 18 },
+  rpcUrls: { default: { http: ["https://evm.steemvmscan.com"] } },
+});
+
+const client = createPublicClient({ chain: steemvm, transport: http() });
+const [addr] = await client.readContract({
+  address: "0x0000000000000000000000000000000000000900",
+  abi: parseAbi(["function resolveName(string steemAccount) view returns (address addr, uint64 registrationId, uint64 linkedAt)"]),
+  functionName: "resolveName",
+  args: ["alice"],
+});
+```
+
+See the [list of precompiles](/develop/smart-contracts/list-precompiles) for the interfaces. The
+[steembridge](/develop/smart-contracts/precompiles/steembridge) and
+[oracledata](/develop/smart-contracts/precompiles/oracledata) pages have full ethers.js, viem and Foundry examples.
+
+:::note
+SteemVM has no Multicall3 contract at the usual address (the chain has no preinstalled contracts). Libraries that
+batch reads through Multicall3 (viem's `multicall`, ethers-multicall and similar) need a deployment of your own.
+:::
 
 ## Cosmos Client Integrations
 
@@ -52,7 +80,8 @@ There is no official SteemVM client SDK for Cosmos transactions. If you need the
 type (coin type 60), not Cosmos' usual `secp256k1`:
 
 - **Keplr** signs Cosmos transactions with these keys, using the chain's registered configuration (see
-[Wallet Integration](/develop/wallet-integration)).
+[Wallet Integration](/develop/wallet-integration)). Ledger accounts are not supported for Cosmos transactions,
+because SteemVM does not accept EIP-712-signed Cosmos transactions.
 - **CosmJS**: [`@cosmjs/proto-signing`](https://github.com/cosmos/cosmjs) handles transaction building and
 broadcasting, but needs a custom signer for `eth_secp256k1` (Keccak-256 digest,
 `/cosmos.evm.crypto.v1.ethsecp256k1.PubKey` public keys).

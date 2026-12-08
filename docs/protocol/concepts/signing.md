@@ -43,7 +43,8 @@ With the CLI, signing is part of every `steemvmd tx` command. For offline signin
 
 :::note
 Some Ethermint-based chains let users sign Cosmos transactions in MetaMask through EIP-712 typed data.
-That is not part of SteemVM's supported workflow: SteemVM's guides and tools sign Cosmos transactions with
-`steemvmd` or the oracle clients. From MetaMask, use the [precompiles](/develop/smart-contracts/list-precompiles)
+SteemVM does **not** support EIP-712 signing of Cosmos transactions in release v0.0.9: it is deferred to a later
+release. Sign Cosmos transactions with `steemvmd` or the oracle clients (`SIGN_MODE_DIRECT`).
+From MetaMask, use the [precompiles](/develop/smart-contracts/list-precompiles)
 instead: they let an ordinary Ethereum transaction stake, vote, bridge out or confirm a name.
 :::
