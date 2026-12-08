@@ -61,8 +61,10 @@ See [Gas and fees](./smart-contracts/gas-and-fees.md) for details.
   1.125 gwei (base fee plus a 0.125 gwei tip).
 - A transaction is charged for at least half its gas limit (`min_gas_multiplier` 0.5). Use `eth_estimateGas` instead
   of generous fixed limits.
-- From the v0.0.9 upgrade the Osaka rules apply: a single transaction may not have a gas limit above 16,777,216
-  (2^24, EIP-7825), and the `CLZ` opcode and the `P256VERIFY` precompile (`0x0100`) are available.
+- From the v0.0.9 upgrade the Osaka rules apply: nodes refuse a transaction with a gas limit above 16,777,216
+  (2^24, EIP-7825) at the mempool, as upstream cosmos/evm does
+  (see [Gas and fees](/develop/smart-contracts/gas-and-fees)), and the `CLZ` opcode and the `P256VERIFY`
+  precompile (`0x0100`) are available.
 - Fees are not burned the Ethereum way. They are split 50% to stakers, 25% to the community pool and 25% burned at
   the start of the next block.
 

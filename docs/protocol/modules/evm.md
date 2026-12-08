@@ -354,7 +354,11 @@ startup from the EVM chain ID. Query it with `steemvmd q evm config` or
 
 The binary of v0.0.9 activates the Osaka hardfork from its upgrade height. For contracts this means:
 
-- a per-transaction gas cap of `16,777,216` (2^24, EIP-7825): a transaction with a higher gas limit is rejected;
+- a per-transaction gas cap of `16,777,216` (2^24, EIP-7825), enforced the way upstream cosmos/evm v0.7.5 does:
+  the EVM mempool refuses a transaction with a higher gas limit (`mempool/txpool/validation.go`) and
+  `eth_estimateGas` never returns more (`x/vm/keeper/grpc_query.go`). Block execution does not re-check it,
+  because cosmos/evm runs its own state transition rather than go-ethereum's, so it is a node policy rather
+  than a consensus rule. SteemVM keeps this behaviour unchanged;
 - the `CLZ` (count leading zeros) opcode;
 - bounds and new pricing for the `MODEXP` precompile;
 - `P256VERIFY` at `0x…0100` as go-ethereum's precompile, replacing cosmos/evm's earlier p256 precompile at the same
