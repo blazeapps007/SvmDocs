@@ -6,7 +6,7 @@ sidebar_position: 0
 
 SteemVM (Steem Virtual Machine) is a Proof-of-Stake blockchain that brings the Steem blockchain's STEEM token
 onto a smart-contract platform that is fully compatible with the Ethereum Virtual Machine (EVM).
-It is built with the [Cosmos SDK](https://github.com/cosmos/cosmos-sdk/) (v0.54.4)
+It is built with the [Cosmos SDK](https://github.com/cosmos/cosmos-sdk/) (v0.54.5)
 and runs on the [CometBFT](https://github.com/cometbft/cometbft) consensus engine (v0.39.4),
 which gives it instant finality and ~6 second blocks.
 The Ethereum execution layer comes from [cosmos/evm](https://github.com/cosmos/evm) (v0.7.5 in release v0.0.9).

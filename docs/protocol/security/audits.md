@@ -34,7 +34,7 @@ SteemVM tracks their security releases:
   [v0.7.5](https://github.com/cosmos/evm/releases/tag/v0.7.5). They cover the mempool, transaction checks,
   precompiles, EIP-712 signing, EVM state handling and the JSON-RPC server; several could crash a node or stall the
   chain with a crafted transaction. Until the v0.0.9 upgrade height, mainnet runs v0.0.8 with cosmos/evm v0.7.3.
-* **Cosmos SDK** (v0.54.4): [security advisories](https://github.com/cosmos/cosmos-sdk/security/advisories).
+* **Cosmos SDK** (v0.54.5): [security advisories](https://github.com/cosmos/cosmos-sdk/security/advisories).
 * **CometBFT** (v0.39.4): [security advisories](https://github.com/cometbft/cometbft/security/advisories).
 * **ibc-go** (v11.2.0): [security advisories](https://github.com/cosmos/ibc-go/security/advisories).
 * **go-ethereum** (the EVM implementation used through cosmos/evm):

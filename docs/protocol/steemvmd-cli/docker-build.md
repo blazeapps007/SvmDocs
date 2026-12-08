@@ -104,7 +104,7 @@ namespace, e.g. `make docker-build DOCKER_IMAGE=you/steemvmd`. The tag defaults 
 
 The `Dockerfile` is a multi-stage build:
 
-- the builder stage (`golang:1.26.9-trixie`, `CGO_ENABLED=1`) runs `make install`, so the binary carries the fixed
+- the builder stage (`golang:1.26.11-trixie`, `CGO_ENABLED=1`) runs `make install`, so the binary carries the fixed
   release version, and builds cosmovisor `v1.7.3` against current `golang.org/x/crypto`, `x/net` and gRPC releases;
 - the final stage (`debian:trixie-slim`) contains `/root/go/bin/steemvmd`, `/root/go/bin/cosmovisor` and the
   entrypoint script.

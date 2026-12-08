@@ -28,7 +28,7 @@ v0.0.9 upgrade).
 
 ## Cosmos SDK
 
-SteemVM uses the following Cosmos SDK (v0.54.4) modules:
+SteemVM uses the following Cosmos SDK (v0.54.5) modules:
 
 - [auth](https://docs.cosmos.network/sdk/v0.53/build/modules/auth) - Authentication of accounts and transactions.
 - [authz](https://docs.cosmos.network/sdk/v0.53/build/modules/authz) -

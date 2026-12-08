@@ -58,7 +58,7 @@ The policy lists these openly:
 
 ## Dependencies and advisories
 
-Release v0.0.9 builds on Go 1.26.9, Cosmos SDK v0.54.4, cosmos/evm v0.7.5, CometBFT v0.39.4 and ibc-go v11.2.0.
+Release v0.0.9 builds on Go 1.26.11, Cosmos SDK v0.54.5, cosmos/evm v0.7.5, CometBFT v0.39.4 and ibc-go v11.2.0.
 The move from cosmos/evm v0.7.3 to v0.7.5 brings in the fixes for 31 upstream security advisories
 (see [Audits](./audits.md)). CI runs `govulncheck` on every change, and `SECURITY.md` lists the open findings
 and their status.

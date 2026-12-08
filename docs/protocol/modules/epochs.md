@@ -2,7 +2,7 @@
 
 ## Abstract
 
-This document describes the `x/epochs` module as it runs on SteemVM. It is the standard Cosmos SDK (v0.54.4)
+This document describes the `x/epochs` module as it runs on SteemVM. It is the standard Cosmos SDK (v0.54.5)
 module, wired in `app/app_config.go`.
 
 Often, when working with the [Cosmos SDK](https://github.com/cosmos/cosmos-sdk), we would like to run certain pieces
