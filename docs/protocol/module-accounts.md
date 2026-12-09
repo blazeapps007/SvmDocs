@@ -50,7 +50,9 @@ curl -s https://api.steemvmscan.com/cosmos/auth/v1beta1/module_accounts
   the bridge mints the gross amount into `steemblackhole` and, in the same transaction, sends the net amount to the
   depositor and the fee to `bridge_reward`. A bridge-out sends the net amount into `steemblackhole`, and so does the
   fee split with 25% of transaction fees. Its entire balance is burned in every `EndBlock`: it is the chain's only
-  burn point. Automatic refunds of unpaid withdrawals are minted through it too.
+  burn point. Automatic refunds of unpaid withdrawals are minted through it too. Users can't send to it (it is
+  blocked like every module account); from v0.0.9 they burn by sending to `0x…dEaD` instead, which the same sweep
+  empties into it (see [Fees and burn](fees-and-burn.md#burning-steem-yourself)).
 * **`bridge_reward`** collects the 0.25% bridge fee (charged on deposits and bridge-outs, in the bridged denom).
   At the start of every block, the fee split (`SplitFees`) moves its whole balance into `fee_collector`,
   so it is paid 100% to stakers.

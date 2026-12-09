@@ -37,6 +37,10 @@ where noted, from the v0.0.9 upgrade (cosmos/evm v0.7.5).
 - Coins can arrive at an address without any EVM transaction: bridge deposits, Cosmos `bank send`, staking rewards and
   bridge refunds are bank credits. They change `address.balance` but run no contract code and emit no EVM log. Don't
   assume a contract's balance only changes through `receive()` or `payable` functions.
+- Module accounts (for example `steemblackhole`, `fee_collector`) can't receive coins: a transfer to one fails in the
+  block with no EVM receipt. To burn STEEM, send it to `0x000000000000000000000000000000000000dEaD`: from v0.0.9
+  the chain burns that address's balance at the end of every block
+  ([Fees and burn](/protocol/fees-and-burn#burning-steem-yourself)).
 
 ## Blocks and finality
 

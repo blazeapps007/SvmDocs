@@ -198,7 +198,9 @@ Name registrations are not bridge-duty events.
 The module owns two module accounts (`x/oracle/bridge/types/keys.go`):
 
 - `bridge_reward` collects bridge fees;
-- `steemblackhole` is the chain's only burn point. Its whole balance is burned every EndBlock.
+- `steemblackhole` is the chain's only burn point. Its whole balance is burned every EndBlock, together with
+  whatever the public burn address `0x…dEaD` holds (from v0.0.9, see
+  [Fees and burn](../fees-and-burn.md#burning-steem-yourself)).
 
 In BeginBlock, before x/distribution pays out, `SplitFees` divides the ordinary transaction fees collected in
 `fee_collector`, per denomination:
@@ -338,8 +340,10 @@ The `steembridge` EndBlocker runs after the cosmos/evm modules and before `oracl
 3. `ExpireNameRegistrations`: expires name registrations ([SvmNS](svmns.md#end-block)).
 4. `RefundExpiredWithdrawals`: refunds `REQUESTED` withdrawals older than `withdrawal_timeout_blocks`. Refunds are
    counted as minted in the bridge totals. Skipped while `withdrawal_timeout_blocks` is 0.
-5. `SweepBlackHole`: burns the whole balance of `steemblackhole`: bridge-out amounts, the 25% fee burn, and anything
-   else sent there.
+5. `SweepBlackHole`: moves everything the burn address `0x000000000000000000000000000000000000dEaD` holds into
+   `steemblackhole` (from v0.0.9; emits `burn_address_swept`), then burns the whole balance of `steemblackhole`:
+   bridge-out amounts, the 25% fee burn and the burn address's coins. If the move fails, it is logged and retried next
+   block; it never halts the chain.
 
 Each expiry and refund sweep looks at no more than 1,000 of the oldest open records per block
 (`MaxExpirySweepPerBlock`). Records are ordered by ID, which is creation order, so anything not reached is newer and
@@ -363,6 +367,7 @@ not yet due.
 | `withdrawal_refunded` | `withdrawal_id`, `destination` (the sender), `amount` | Automatic refund |
 | `withdrawal_payout_attested_after_refund` | `withdrawal_id`, `validator`, `steem_txid` | Payout attested for an already refunded withdrawal |
 | `parameters_updated` | | Parameters changed by governance |
+| `burn_address_swept` | `amount` (all denoms) | EndBlock moved the burn address's balance into `steemblackhole` to be burned (from v0.0.9) |
 
 The event type `withdrawal_payout_mismatch` is defined in `types/events.go` but no code emits it. Name service events
 are listed in [SvmNS](svmns.md#events).

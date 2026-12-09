@@ -86,6 +86,7 @@ No store is added or removed: the new bridge-duty collections live in the existi
 | Block proposals | The proposer re-runs the full ante chain on every transaction, so an expired transaction is not proposed |
 | JSON-RPC | Custom JavaScript tracers are off unless `json-rpc.enable-custom-js-tracers` is set |
 | Cosmos SDK v0.54.4 → v0.54.5 | Includes the x/feegrant store migration |
+| Burn address | Coins sent to `0x000000000000000000000000000000000000dEaD` are burned at the end of the block by the `steemblackhole` sweep ([Fees and burn](../fees-and-burn.md#burning-steem-yourself)) |
 
 EIP-712 signing of Cosmos transactions is not supported in v0.0.9 (see [Signing](../concepts/signing.md)).
 

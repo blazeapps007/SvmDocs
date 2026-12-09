@@ -78,11 +78,11 @@ service and falls back to resetting and re-syncing your node.
 Your node keeps running v0.0.8 and keeps its data. Leave the node image in `docker-compose.yml` as shipped
 (`steemblazer/steemvmd:v0.0.8`): it only launches cosmovisor.
 
-### Staged before 9 December 2026? Stage again
+### Staged v0.0.9 before? Stage again
 
-The v0.0.9 image was rebuilt with Cosmos SDK v0.54.5, Go 1.26.11 and the change that drops the Steem keys from
-validator details. Every validator must run the same v0.0.9 binary at the upgrade height, so if you staged v0.0.9
-before 9 December 2026, run:
+The v0.0.9 image was rebuilt with Cosmos SDK v0.54.5, Go 1.26.11, the change that drops the Steem keys from
+validator details, and the burn address `0x…dEaD`. Every validator must run the same v0.0.9 binary at the upgrade
+height, so if you staged v0.0.9 before, run:
 
 ```bash
 git pull && ./update.sh --stage v0.0.9
@@ -95,9 +95,12 @@ differ (it prints `staged`, or `already staged (identical binary)`).
 
 ```bash
 docker exec steemvm-node /root/.steemvm/cosmovisor/upgrades/v0.0.9/bin/steemvmd version --long
+docker exec steemvm-node sha256sum /root/.steemvm/cosmovisor/upgrades/v0.0.9/bin/steemvmd
 ```
 
-It must print `version: 0.0.9`, and the rebuilt binary reports `cosmos_sdk_version: v0.54.5`.
+It must print `version: 0.0.9` and `cosmos_sdk_version: v0.54.5`, and the checksum must be
+`6028bbae80f4c8bd5ba02f51ef860bbe119b4e7483efef1449880fa4336fbb08`. Any other checksum is an earlier build: stage
+again.
 
 ### Without Docker
 
@@ -217,13 +220,14 @@ the newer one. On a bare-metal node it means the v0.0.8 binary was replaced too 
 
 - The oracle slash window is 14,400 blocks. Windows close at heights that are multiples of 14,400, and a failed
   window costs 1% of the stake. See [Slashing and Jailing](./slashing-and-jailing.md).
-- `unjail.sh` assumes a slash window of 100,800 blocks (its `SLASH_WINDOW` default) when it decides whether the
-  current window is about to close. After the upgrade, run it as `SLASH_WINDOW=14400 ./unjail.sh`. The cron line that
-  `./unjail.sh --install-cron` writes doesn't set `SLASH_WINDOW`; add `SLASH_WINDOW=14400` in front of
-  `./unjail.sh --cron` in your crontab (`crontab -e`) if you use it.
+- `unjail.sh` picks the slash window itself (`SLASH_WINDOW=auto`): 14,400 blocks once the node reports the v0.0.9
+  upgrade as applied, 100,800 before. Update the script with `git pull`; the cron line needs no change.
 - New validators no longer need Steem public keys in `details`. `new-validator.sh` and `reset.sh` still write them,
   which is harmless.
 - Resyncing a broken node: use `./update.sh --resync`. It reads the version the chain runs from a live node
-  (`/abci_info`) and points cosmovisor at that binary before it state-syncs. `./reset.sh` instead runs the binary of
-  the node image named in `docker-compose.yml`, which stays `v0.0.8` until the release moves it. Replaying from
-  genesis needs v0.0.8 up to the upgrade height and v0.0.9 after it, so use state sync.
+  (`/abci_info`) and points cosmovisor at that binary before it state-syncs. `./reset.sh` checks the same thing and,
+  when the chain runs another version than the node image in `docker-compose.yml`, hands over to
+  `./update.sh --resync`. Replaying from genesis needs v0.0.8 up to the upgrade height and v0.0.9 after it, so use
+  state sync.
+- To burn STEEM, send it to `0x000000000000000000000000000000000000dEaD`; it is burned at the end of the block
+  (see [Fees and burn](/protocol/fees-and-burn#burning-steem-yourself)).

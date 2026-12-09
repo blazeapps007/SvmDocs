@@ -73,14 +73,36 @@ returns the net amount only; the bridge fee is kept.
 
 | Burn | Where | What |
 | --- | --- | --- |
-| `steemblackhole` sweep | `steembridge` EndBlock, `SweepBlackHole` ([`blackhole.go`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/x/oracle/bridge/keeper/blackhole.go)) | Bridge-out net amounts, the 25% fee-split share, anything else in the account |
+| `steemblackhole` sweep | `steembridge` EndBlock, `SweepBlackHole` ([`blackhole.go`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/x/oracle/bridge/keeper/blackhole.go)) | Bridge-out net amounts, the 25% fee-split share, everything sent to the burn address `0x…dEaD` (from v0.0.9) |
 | Slashing | x/staking | Stake slashed for downtime (1%), double signing (5%) or oracle duty ([x/oracle](modules/oracle.md)) |
 | Governance deposits | x/gov | Deposits of vetoed proposals (`burn_vote_veto` is `true`) and 50% of a cancelled proposal's deposit |
 
 `steemblackhole` is the only burn point of SteemVM's own code: the bridge mints into it and burns from it, and its
 whole balance is burned at the end of every block. Deposits mint into it and send out of it within the same
-transaction, so the sweep never catches a deposit. The other two burns are standard Cosmos SDK behaviour. Every module
-account is blocked in x/bank, so nobody can send coins to `steemblackhole` with an ordinary transfer.
+transaction, so the sweep never catches a deposit. The other two burns are standard Cosmos SDK behaviour.
+
+## Burning STEEM yourself
+
+From v0.0.9, send STEEM (or SBD, or any other coin) to the **burn address**:
+
+| Form | Address |
+| --- | --- |
+| EVM | `0x000000000000000000000000000000000000dEaD` |
+| Cosmos | `steem1qqqqqqqqqqqqqqqqqqqqqqqqqqqqph4drjc8dh` |
+
+At the end of the same block, `SweepBlackHole` moves everything the burn address holds into `steemblackhole` and
+burns it with the rest of the black hole's balance, emitting `burn_address_swept` with the amount. A plain MetaMask
+send, a Keplr or `steemvmd tx bank send`, and a contract's `transfer` all work. Nobody holds a key for the burn address,
+and burned coins are gone for good: the total supply falls by the amount.
+
+Don't send to `steemblackhole` itself (`0x7f5448cf11b027ec6d5fbfec84a17e6f3cf1c16e`,
+`steem10a2y3nc3kqn7cm2lhlkgfgt7du70rstwm0ul3x`). It is a module account: x/bank blocks it as a recipient, and
+cosmos/evm refuses to credit it from the EVM. An EVM transfer to it fails in the block (`is not allowed to receive
+funds`), only the fee is charged, and because it fails outside the EVM, `eth_getTransactionReceipt` stays `null`, so
+wallets show it as pending forever.
+
+Before v0.0.9 the burn address is an ordinary address: coins sent there stay, unburned, until the upgrade's first
+sweep burns them.
 
 ## Supply versus backing
 
