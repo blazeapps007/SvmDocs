@@ -21,7 +21,7 @@ Current SteemVM governance parameters (read them on-chain with `getParams()`):
 | --- | --- |
 | Minimum deposit | 10 STEEM |
 | Deposit period | 2 days |
-| Voting period | 2 days |
+| Voting period | 7 days (proposal 2, from 2026-12-08) |
 | Quorum / threshold / veto | 33.4% / 50% / 33.4% |
 | Expedited: voting period / threshold / minimum deposit | 1 day / 66.7% / 50 STEEM |
 

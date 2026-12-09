@@ -48,8 +48,9 @@ by `app/register_sbd.go`, and the genesis sets `community_tax` 0, the 1 gwei gas
 
 ## v0.0.9
 
-Release v0.0.9 will be proposed as governance proposal **#3**, under the 7-day voting period if proposal 2 passes; at
-the time of writing it has not been submitted and no plan is scheduled (`steemvmd q upgrade plan`). Its stack: Go
+Release v0.0.9 is governance proposal **#3**, submitted 2026-12-08 under the 7-day voting period. Voting ends
+2026-12-15 23:59 UTC. If it passes, the plan `v0.0.9` runs at height **595,320**, about 2026-12-20 03:15 UTC
+(09:00 Nepal time). Until it passes, `steemvmd q upgrade plan` shows no plan. Its stack: Go
 1.26.11, Cosmos SDK v0.54.5, cosmos/evm v0.7.5, CometBFT v0.39.4, ibc-go v11.2.0, image `steemblazer/steemvmd:v0.0.9`.
 
 ### What the handler does

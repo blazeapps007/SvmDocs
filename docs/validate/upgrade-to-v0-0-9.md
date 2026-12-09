@@ -13,9 +13,9 @@ checklist for validators. The background on cosmovisor and `update.sh` is in
 
 | Step | What it does | When |
 |---|---|---|
-| Governance **proposal #2** | A `MsgUpdateParams` for x/gov: `voting_period` goes from 48 hours to 7 days (`604800s`). Every other governance parameter stays as it is | Voting ends 8 December 2026, 23:49 UTC |
-| Governance **proposal #3** | A software upgrade with the plan name `v0.0.9`. It sets the upgrade height | Submitted after proposal #2. 7-day vote; the height is about 5 days after the vote ends |
-| Upgrade height | Every node halts on v0.0.8 and cosmovisor restarts it on v0.0.9 | Set by proposal #3 |
+| Governance **proposal #2** | A `MsgUpdateParams` for x/gov: `voting_period` goes from 48 hours to 7 days (`604800s`). Every other governance parameter stays as it is | **Passed** 8 December 2026, 23:49 UTC |
+| Governance **proposal #3** | A software upgrade with the plan name `v0.0.9`. It sets the upgrade height | Submitted 8 December 2026. Voting ends 15 December 2026, 23:59 UTC |
+| Upgrade height | Every node halts on v0.0.8 and cosmovisor restarts it on v0.0.9 | **595,320**, about 20 December 2026, 03:15 UTC (09:00 Nepal time) |
 
 Check the proposals and the scheduled plan at any time:
 

@@ -14,7 +14,7 @@ Current governance parameters on mainnet:
 | --- | --- |
 | Minimum deposit | 10 STEEM (`10000000000000000000asteem`) |
 | Deposit period | 2 days |
-| Voting period | 2 days; 7 days if proposal 2 passes (its vote ends 2026-12-08 23:49 UTC) |
+| Voting period | 7 days (proposal 2, passed 2026-12-08; 2 days before) |
 | Quorum / threshold / veto | 33.4% / 50% / 33.4% |
 | Expedited proposals | 1-day voting, 66.7% threshold, 50 STEEM minimum deposit |
 
@@ -122,7 +122,7 @@ message, with every parameter of the module listed:
 ## Example: a software upgrade
 
 SteemVM upgrades in place through `x/upgrade` and cosmovisor. The release `v0.0.9`, mainnet's first in-place
-upgrade, will be proposed as governance **proposal #3**; at the time of writing it has not been submitted. The plan
+upgrade, is governance **proposal #3** (height 595,320; voting ends 2026-12-15 23:59 UTC). The plan
 name must be exactly the release version, `v0.0.9`: it must match the upgrade handler registered in
 `app/upgrades.go`, the `Makefile` `VERSION`, and the cosmovisor directory `cosmovisor/upgrades/v0.0.9`.
 
@@ -152,7 +152,7 @@ The resulting message looks like this in a proposal file:
 }
 ```
 
-Pick a height far enough ahead to cover the deposit period and the voting period (7 days once proposal 2 has
+Pick a height far enough ahead to cover the deposit period and the voting period (7 days since proposal 2
 passed) plus time for operators to stage the new binary (~6 s blocks: about 14,400 blocks a day). For v0.0.9 the
 height is planned about 5 days after the end of its 7-day vote. What the v0.0.9 handler does is on the
 [Upgrades](../modules/upgrade.md#v009) page. Once the proposal passes, operators stage the release with

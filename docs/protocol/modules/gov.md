@@ -19,7 +19,7 @@ For how to write and submit a proposal, see [Drafting a proposal](../steemvmd-cl
 | `min_initial_deposit_ratio` | `0` | No part of the deposit is required at submission |
 | `min_deposit_ratio` | `0.01` | A later deposit must be at least 1% of `min_deposit` |
 | `max_deposit_period` | `172800s` (48 hours) | Time to reach `min_deposit` |
-| `voting_period` | `172800s` (48 hours); `604800s` (7 days) if proposal 2 passes | Voting time of a normal proposal |
+| `voting_period` | `604800s` (7 days), set by proposal 2; `172800s` (48 hours) at genesis | Voting time of a normal proposal |
 | `quorum` | `0.334` | Share of bonded stake that must vote |
 | `threshold` | `0.5` | Share of non-abstain votes that must be Yes |
 | `veto_threshold` | `0.334` | Share of votes that, as No with Veto, rejects the proposal |
@@ -32,8 +32,8 @@ For how to write and submit a proposal, see [Drafting a proposal](../steemvmd-cl
 | `burn_proposal_deposit_prevote` | `false` | Deposits of proposals that never reach voting are refunded |
 | `burn_vote_veto` | `true` | Deposits of proposals vetoed are burned |
 
-These are the genesis values (`Instructions/genesis.json`). Proposal 2, in its voting period at the time of writing
-(voting ends 2026-12-08 23:49 UTC), changes only `voting_period`, from 48 hours to 7 days; every other value stays.
+These are the live values. They are the genesis values (`Instructions/genesis.json`) except `voting_period`, which
+proposal 2 (passed 2026-12-08 23:49 UTC) changed from 48 hours to 7 days.
 Check the live values with `steemvmd q gov params` or
 [`https://api.steemvmscan.com/cosmos/gov/v1/params/voting`](https://api.steemvmscan.com/cosmos/gov/v1/params/voting).
 
@@ -80,12 +80,12 @@ parameter lets coins be bridged out beyond what was bridged in.
 | # | Title | Type | Status | Content |
 | --- | --- | --- | --- | --- |
 | 1 | Soften x/oracle slashing until the bridge grace-window upgrade | expedited | passed (voting ended 2026-11-25) | `x/oracle` `slash_window` 14400 → 100800, `slash_fraction` 0.01 → 0.001 |
-| 2 | Set the governance voting period to 7 days | normal | voting, ends 2026-12-08 23:49 UTC | `x/gov` `voting_period` 172800s → 604800s |
-| 3 | v0.0.9 software upgrade (planned) | normal | not yet submitted | Plan `v0.0.9`, see [Upgrades](upgrade.md#v009) |
+| 2 | Set the governance voting period to 7 days | normal | passed (voting ended 2026-12-08) | `x/gov` `voting_period` 172800s → 604800s |
+| 3 | Upgrade SteemVM to v0.0.9 | normal | voting, ends 2026-12-15 23:59 UTC | Plan `v0.0.9` at height 595,320, see [Upgrades](upgrade.md#v009) |
 
 Proposal 1's relief is temporary: the v0.0.9 upgrade handler restores the defaults (see
-[oracle](oracle.md#upgrade-v009)). Proposal 3 will be the first proposal under the 7-day voting period if proposal 2
-passes.
+[oracle](oracle.md#upgrade-v009)). Proposal 3 is the first proposal under the 7-day voting
+period.
 
 ## Client
 
