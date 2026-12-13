@@ -71,7 +71,7 @@ service and falls back to resetting and re-syncing your node.
 
 1. pulls `steemblazer/steemvmd:v0.0.9` fresh and checks that its binary reports `0.0.9`;
 2. copies the binary into `~/.steemvm/cosmovisor/upgrades/v0.0.9/bin/` through a throwaway container, so the running
-   node isn't touched, and checks that it runs in your node's image;
+   node isn't touched, and checks that it runs in your node's image. It prints the staged binary's sha256;
 3. moves your oracle container (go, python or js) to the `v0.0.9` oracle image right away, and checks that it stays
    up for 20 seconds.
 
@@ -85,11 +85,14 @@ validator details, and the burn address `0x…dEaD`. Every validator must run th
 height, so if you staged v0.0.9 before, run:
 
 ```bash
-git pull && ./update.sh --stage v0.0.9
+git pull && ./update.sh
 ```
 
-`update.sh` pulls the image again, compares the binary's checksum with the staged one and replaces it when they
-differ (it prints `staged`, or `already staged (identical binary)`).
+Every build of v0.0.9 reports the same version, so `update.sh` tells them apart by checksum. It pulls the image
+again, compares the binary's sha256 with the staged one and replaces it when they differ. It prints
+`replacing a different build (sha256 …)` and `staged`, or `already staged (identical binary)`, then
+`sha256 <checksum>`. The current `update.sh` does this on a plain run even before proposal #3 passes, for any slot
+staged earlier for a newer version; `--stage v0.0.9` does the same.
 
 ### Check the staged binary
 
@@ -114,7 +117,12 @@ git checkout release/v0.0.9
 ```
 
 It builds `v0.0.9` with `make install` into a scratch `GOBIN`, checks that it reports `0.0.9`, and copies it into
-`$DAEMON_HOME/cosmovisor/upgrades/v0.0.9/bin`. The binary you run is never overwritten. It warns if the running
+`$DAEMON_HOME/cosmovisor/upgrades/v0.0.9/bin`. The binary you run is never overwritten. A source build's checksum
+depends on your toolchain, so it won't be `6028bbae…`; `make install` stamps the source commit into the binary
+instead. `update.sh` keeps an existing stage only if that commit is the checkout's, and otherwise rebuilds it. It
+refuses to build from a checkout with local edits to the Go source. Check it with
+`$DAEMON_HOME/cosmovisor/upgrades/v0.0.9/bin/steemvmd version --long`: the `commit:` line must be `3d13f72` or a
+later commit of `release/v0.0.9` (`git merge-base --is-ancestor 3d13f72 <commit> && echo ok`). It warns if the running
 cosmovisor lacks `DAEMON_RESTART_AFTER_UPGRADE=true` (cosmovisor would switch binaries and then stop) or
 `UNSAFE_SKIP_BACKUP=true` (cosmovisor would first copy the whole data directory). Without cosmovisor, it builds the
 binary and prints the steps to swap it in at the height. See [Manual Upgrades](./upgrades/manual-upgrades.md).

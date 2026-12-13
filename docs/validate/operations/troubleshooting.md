@@ -161,6 +161,10 @@ Mainnet's are `SteemVM-Manaslu-81630` and `2026-11-04T23:48:54.195127693Z`, and
 is the canonical file. Then resync with `./update.sh --resync` (or `./reset.sh` before the first coordinated
 upgrade). Both keep every key.
 
+Right after an upgrade height, the usual cause is an earlier build of the new version: every build of a release reports
+the same version. A plain `./update.sh` warns when cosmovisor runs a build that isn't the published one, and
+`./update.sh --resync` puts the published build in place before it state-syncs.
+
 ### The node doesn't catch up
 
 Check that it has peers and a rising height:

@@ -60,7 +60,9 @@ A plain `./update.sh` never resets or re-syncs. It:
 2. asks your node whether an upgrade is scheduled. If one is (say `v0.0.9` at height H), it pulls
    `steemblazer/steemvmd:v0.0.9`, checks that the binary reports that version, copies it into
    `cosmovisor/upgrades/v0.0.9/bin` through a throwaway container (the running node isn't touched), checks that it
-   runs in your node's image, and prints how many blocks remain;
+   runs in your node's image, and prints the staged sha256 and how many blocks remain. Every build of a release
+   reports the same version, so a binary staged earlier is replaced when its sha256 differs from the published
+   image's. That check also runs before the proposal passes, for a slot you staged with `--stage`;
 3. if your node already **halted** at an upgrade height without the binary, stages it, points cosmovisor at it and
    restarts the node once. The node carries on from where it stopped. Unjail afterwards if it was jailed;
 4. moves your oracle client (go, python or js) to the release's image straight away. The oracle isn't part of
@@ -106,8 +108,10 @@ checkout:
 
 ```bash
 git pull
-./update.sh --stage v0.0.9
+./update.sh
 ```
+
+It replaces the staged binary when its sha256 differs from the published image's (`--stage v0.0.9` does the same).
 
 The full walkthrough, with the vote command, checks before and after the height, and the halted-node recovery, is in
 [Upgrade to v0.0.9](../upgrade-to-v0-0-9.md).

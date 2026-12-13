@@ -158,7 +158,10 @@ What a plain run does:
    and it refuses to check out another branch;
 2. reads the scheduled upgrade plan from the node and stages that version: it pulls `steemblazer/steemvmd:<plan>`,
    checks the binary's version, copies it into `cosmovisor/upgrades/<plan>/bin` through a throwaway container, and
-   checks that it runs in the node's image. It prints how many blocks remain;
+   checks that it runs in the node's image. It prints the staged sha256 and how many blocks remain. Every build of a
+   release reports the same version, so an existing stage is kept only if its sha256 matches the published image;
+   otherwise it is replaced (`replacing a different build`). A slot staged earlier for a newer version than the
+   running one (`--stage`) is re-checked the same way, even before the chain has a plan;
 3. if the node halted at an upgrade height without the binary (`data/upgrade-info.json`), stages it, points
    cosmovisor at it and restarts the node once;
 4. moves the oracle container (go, python or js) to this release's image right away and checks that it stays up for
@@ -167,9 +170,10 @@ What a plain run does:
    the oracle from the checkout;
 5. refreshes the node image only when it is a rebuild of the version the node already runs.
 
-It also warns if the node container lacks `DAEMON_RESTART_AFTER_UPGRADE=true` or `UNSAFE_SKIP_BACKUP=true`, and
-comments out image pins in the repository-root `.env`. If the release moves the network to a new chain, it hands over
-to `reset.sh`.
+It also warns if the node container lacks `DAEMON_RESTART_AFTER_UPGRADE=true` or `UNSAFE_SKIP_BACKUP=true`, or if
+cosmovisor runs a build of its version that isn't the published one (after an app hash mismatch, that node needs
+`--resync`), and comments out image pins in the repository-root `.env`. If the release moves the network to a new
+chain, it hands over to `reset.sh`.
 
 `--resync` is for corrupt data, an app hash mismatch, or a node too far behind to catch up from peers. A node that
 was simply stopped, even for days, catches up by itself. It finds a state-sync trust anchor (from
@@ -180,8 +184,10 @@ indexer starts at the synced height, and unjails if needed. `--reset` is the old
 
 **Bare metal** (`--bare-metal`, detected when cosmovisor or `steemvmd` runs directly on the host): the same steps,
 except that it builds the version from source (`make install` of the tag `vX.Y.Z` or the branch `release/vX.Y.Z`)
-into a scratch directory and copies it into `$DAEMON_HOME/cosmovisor/upgrades/vX.Y.Z/bin`. Without cosmovisor it
-builds the binary and prints how to swap it in at the height. It needs `go` and `make`.
+into a scratch directory and copies it into `$DAEMON_HOME/cosmovisor/upgrades/vX.Y.Z/bin`. An existing stage is kept
+only if the commit `make install` stamped into it (`steemvmd version --long`) is the source commit; otherwise it is
+rebuilt. It refuses to build from a checkout with local edits to the Go source. Without cosmovisor it builds the
+binary and prints how to swap it in at the height. It needs `go` and `make`.
 
 Environment overrides: `STEEMVM_IMAGE_REPO`, `CHAIN_ID`, `KEYRING`, `GAS_PRICES`, `VALIDATOR_KEY`,
 `ORACLE_PROFILE`, `DAEMON_HOME` (bare metal), and for `--resync`: `NODE_IPS`, `STATESYNC_RPCS`, `P2P_PORT`,
