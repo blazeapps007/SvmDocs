@@ -153,8 +153,7 @@ docker exec -it steemvm-node /root/go/bin/steemvmd tx slashing unjail \
 
 Unjail only after fixing the cause. A node that has just restarted answers "validator still jailed" until it has
 committed a block, and an oracle that is hours behind on Steem gets the validator jailed again at the next oracle slash
-window. The full rules, and a note on `unjail.sh`'s `SLASH_WINDOW` after the v0.0.9 upgrade, are in
-[Slashing and Jailing](./../slashing-and-jailing.md).
+window. The full rules are in [Slashing and Jailing](./../slashing-and-jailing.md).
 
 ## Confirm Your Validator is Running
 

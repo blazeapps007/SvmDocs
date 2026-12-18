@@ -257,8 +257,7 @@ Finds out why the validator is jailed and unjails only when that can succeed:
 ./unjail.sh --remove-cron
 ```
 
-See [Slashing and Jailing](../slashing-and-jailing.md#unjailing) for what it checks and the `SLASH_WINDOW` note for
-v0.0.9.
+See [Slashing and Jailing](../slashing-and-jailing.md#unjailing) for what it checks.
 
 ## `unpin_images.sh`
 

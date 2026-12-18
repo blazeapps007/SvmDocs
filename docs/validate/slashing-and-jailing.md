@@ -45,7 +45,9 @@ by both duty modules, and judges it once per `slash_window`.
 | Duty | Opportunity | Hit |
 |---|---|---|
 | Price | Every price vote period (600 blocks, about 1 hour) in which the validator is bonded | The validator revealed a vote whose rate is within `reward_band` (2%) of the finalized median for **every** pair that finalized that period |
-| Bridge | Every bridge event (deposit, name registration, withdrawal payout) that finalizes while the validator is bonded | The validator attested the same facts as the 2/3 quorum, at the latest `bridge_grace_blocks` after the event finalized (from v0.0.9) |
+| Bridge | Every deposit and withdrawal payout that finalizes while the validator is bonded (from v0.0.9, it must also still be bonded when the event is scored) | The validator attested the event, at the latest `bridge_grace_blocks` after it finalized (from v0.0.9) |
+
+Name registrations are not counted: attesting one, or missing one, doesn't change the score.
 
 A price vote that leaves out a pair is a miss for that period, for example when the price API failed for SBD. So is a
 vote whose rate is more than 2% from the median, and a prevote that is never revealed.
@@ -157,10 +159,10 @@ Other options: `--restart-node` restarts the node even if it looks healthy, `--n
 `jailed_until`, and `VALIDATOR_KEY=<key-name>`, `KEYRING=test|file|os` and `ORACLE_CLIENT=go|python|js` override
 what it detects. Exit code 2 means the validator can't be unjailed by the script (tombstoned, or self-bond too low).
 
-:::caution
-`unjail.sh` uses `SLASH_WINDOW` (default `100800`, proposal 1's value) to work out when the current x/oracle window
-closes. After the v0.0.9 upgrade the window is 14,400 blocks: run `SLASH_WINDOW=14400 ./unjail.sh`, and add
-`SLASH_WINDOW=14400` in front of `./unjail.sh --cron` in your crontab if you use the cron.
+:::note
+`unjail.sh` works out by itself when the current x/oracle window closes (`SLASH_WINDOW=auto`, the default): it uses
+14,400 blocks once the node reports the v0.0.9 upgrade as applied, and 100,800 before. Update the script with
+`git pull`. If you set `SLASH_WINDOW` in your crontab, remove it.
 :::
 
 The manual command is:
