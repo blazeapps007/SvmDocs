@@ -211,9 +211,11 @@ Rebuilds `persistent_peers` from the network's live node list:
 ```
 
 Candidates come from `https://rpc.steemvmscan.com` (its own node from `/status` and its connected peers from
-`/net_info`) and a standing list of validator IPs and node IDs. A candidate is kept only if its p2p port answers from
-your server, so a node behind NAT is left out. It skips your own node (by node ID and by public IP, which it looks up
-with `https://api.ipify.org`), private addresses and duplicates. It patches the node home's `config.toml` and the
+`/net_info`), the peers your own node is connected to, and a standing list of validator IPs and node IDs. If the public
+RPC is down, the peers already in `config.toml` are candidates too. A candidate is kept only if its p2p port answers
+from your server (three tries), so a node behind NAT is left out. It skips your own node (by node ID, read from
+`node_key.json` while the node is stopped, and by public IP, which it looks up with `https://api.ipify.org`), private
+addresses and duplicates. It patches the node home's `config.toml` and the
 `Instructions/config.toml` copy.
 
 | Environment | Default | Meaning |

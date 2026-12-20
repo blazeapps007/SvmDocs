@@ -85,8 +85,17 @@ can lower the log level to `warn` (or `error`). In `config.toml` set:
 log_level = "warn"
 ```
 
-Docker keeps container logs on disk too. Configure log rotation for Docker (for example `max-size` and `max-file` for
-the `json-file` log driver in `/etc/docker/daemon.json`) so the node's and the oracle's logs don't fill the disk.
+Docker keeps container logs on disk too. `docker-compose.yml` caps them at 20 MB per container (2 files of 10 MB, oldest
+dropped first), so 40 MB for the node and its oracle. A container created before this setting existed gets it when it is
+recreated. `./update.sh` recreates the oracle; for the node, run this from the repository root after `git pull`. It
+restarts the node once, on the same node home:
+
+```bash
+export STEEMVM_HOME="$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/root/.steemvm"}}{{.Source}}{{end}}{{end}}' steemvm-node)"
+docker compose up -d --no-deps steemvm
+```
+
+Recreating a container deletes its old log.
 
 ## Check your disk usage
 
