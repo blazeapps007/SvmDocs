@@ -41,8 +41,8 @@ steemvm = "https://evm.steemvmscan.com"
 ```
 
 :::note
-Mainnet runs release v0.0.8 (Prague rules) until the v0.0.9 upgrade height, after which the Osaka rules apply. Target
-`prague` so the bytecode never uses an Osaka-only opcode such as `CLZ`; it runs unchanged after the upgrade.
+Mainnet has applied the Osaka rules since the v0.0.9 upgrade. Bytecode compiled for `prague`, as here, runs unchanged
+on it and never uses an Osaka-only opcode such as `CLZ`.
 :::
 
 ## 2. Write the contract

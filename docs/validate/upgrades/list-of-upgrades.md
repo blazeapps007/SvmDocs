@@ -10,7 +10,7 @@ Check the details and requirements for each mainnet upgrade.
 
 | Version | Planned | Breaking | Data Reset | Manual Upgrade Only | Upgrade Height |
 |---------|:-------:|:--------:|:----------:|:-------------------:|----------------|
-| [`v0.0.9`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/tree/release/v0.0.9) | Yes | Yes | No | No | Pending: to be proposed as governance proposal #3, which sets the height |
+| [`v0.0.9`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/tree/release/v0.0.9) | Yes | Yes | No | No | 595,320 (20 December 2026, 01:39 UTC), governance proposal #3 |
 | [`v0.0.8`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/tree/release/v0.0.8) | — | — | — | — | Genesis (mainnet launched fresh on this version) |
 
 SteemVM has no public testnet.
@@ -62,8 +62,8 @@ proposal #3 then schedules the upgrade. See [Upgrade to v0.0.9](../upgrade-to-v0
 ### v0.0.8
 
 The mainnet genesis version. Mainnet was launched fresh from `Instructions/genesis.json`, anchored to Steem block
-111044119, with cosmos/evm v0.7.3. A new node can replay the chain from genesis on this one binary until the v0.0.9
-upgrade height.
+111044119, with cosmos/evm v0.7.3. This binary replays the chain from genesis up to block 595,320, where
+v0.0.9 takes over.
 
 #### Upgrade handlers from an earlier chain
 

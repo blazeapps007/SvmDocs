@@ -188,7 +188,7 @@ after the event finalizes:
 
 An attestation submitted within the grace period, after the 2/3 threshold was already crossed, therefore counts.
 Before v0.0.9 only attestations recorded by the block in which the event finalized counted, so a validator one block
-late was scored a miss. The v0.0.9 upgrade still has to pass governance (proposal #3). Pending duty events are not
+late was scored a miss. Pending duty events are not
 exported to genesis: an export drops them, which charges nobody.
 
 Name registrations are not bridge-duty events.

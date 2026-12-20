@@ -72,9 +72,9 @@ The scripts do all of this for you:
 - `./update.sh --resync` does the same for a broken node (corrupt data, app hash mismatch, too far behind) on the
   binary the chain runs today.
 
-After the v0.0.9 upgrade height, use `./update.sh --resync` rather than `./reset.sh`: `reset.sh` points cosmovisor at
-the genesis binary and the image's binary, which is still v0.0.8 while the compose default stays on v0.0.8. See
-[Upgrade to v0.0.9](../upgrade-to-v0-0-9.md).
+Right after a chain upgrade, wait for the first snapshot taken after the upgrade height. The new binary refuses to run
+from an older one (`BINARY UPDATED BEFORE TRIGGER`). For v0.0.9 that is block 596,000. `new-validator.sh` checks this
+before it starts; `reset.sh` and `update.sh --resync` don't, so don't wipe a node before then.
 
 Use the manual steps below only if you want to understand or control each step.
 :::
@@ -179,5 +179,4 @@ that your `persistent_peers` are live and that the trust height isn't older than
 scripts don't attempt state sync on a chain younger than 1500 blocks; there, a plain replay from genesis is cheap.
 
 Replaying from genesis (`./reset.sh --no-statesync`) needs the binary of every version the chain has run, switched at
-each upgrade height. It is simple only while the chain has had no coordinated upgrade. After the v0.0.9 upgrade, use
-state sync.
+each upgrade height. Mainnet has run two (v0.0.8 up to block 595,320, then v0.0.9), so use state sync.

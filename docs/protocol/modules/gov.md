@@ -81,10 +81,10 @@ parameter lets coins be bridged out beyond what was bridged in.
 | --- | --- | --- | --- | --- |
 | 1 | Soften x/oracle slashing until the bridge grace-window upgrade | expedited | passed (voting ended 2026-11-25) | `x/oracle` `slash_window` 14400 → 100800, `slash_fraction` 0.01 → 0.001 |
 | 2 | Set the governance voting period to 7 days | normal | passed (voting ended 2026-12-08) | `x/gov` `voting_period` 172800s → 604800s |
-| 3 | Upgrade SteemVM to v0.0.9 | normal | voting, ends 2026-12-15 23:59 UTC | Plan `v0.0.9` at height 595,320, see [Upgrades](upgrade.md#v009) |
+| 3 | Upgrade SteemVM to v0.0.9 | normal | passed (voting ended 2026-12-15) | Plan `v0.0.9`, ran at height 595,320, see [Upgrades](upgrade.md#v009) |
 
-Proposal 1's relief is temporary: the v0.0.9 upgrade handler restores the defaults (see
-[oracle](oracle.md#upgrade-v009)). Proposal 3 is the first proposal under the 7-day voting
+Proposal 1's relief was temporary: the v0.0.9 upgrade handler restored the defaults (see
+[oracle](oracle.md#upgrade-v009)). Proposal 3 was the first proposal under the 7-day voting
 period.
 
 ## Client

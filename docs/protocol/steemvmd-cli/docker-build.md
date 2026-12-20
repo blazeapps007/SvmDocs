@@ -32,14 +32,13 @@ git checkout release/v0.0.9
 | `steemblazer/steemvm-oracle-python:<version>` | Python oracle client |
 | `steemblazer/steemvm-oracle-js:<version>` | JavaScript oracle client |
 
-Images are tagged with the release version. Mainnet runs `steemblazer/steemvmd:v0.0.8`. `v0.0.9` is published ahead
-of the planned v0.0.9 upgrade, which still has to pass governance (it will be proposed as proposal #3). The oracle
-images are `v0.0.9`: a release's oracle works with the chain both before and after its upgrade.
+Images are tagged with the release version. Mainnet runs `v0.0.9`, and `latest` points at the same
+images. Use the version tag on a node, so it never changes version by surprise.
 
 Check the binary in an image:
 
 ```bash
-docker run --rm --entrypoint /root/go/bin/steemvmd steemblazer/steemvmd:v0.0.8 version
+docker run --rm --entrypoint /root/go/bin/steemvmd steemblazer/steemvmd:v0.0.9 version
 ```
 
 ## Running a node with Docker Compose
@@ -53,7 +52,7 @@ docker compose logs -f
 
 The `steemvm` service:
 
-- uses `${STEEMVM_IMAGE:-steemblazer/steemvmd:v0.0.8}`, and builds it from `./Dockerfile` if the image can't be
+- uses `${STEEMVM_IMAGE:-steemblazer/steemvmd:v0.0.9}`, and builds it from `./Dockerfile` if the image can't be
   pulled;
 - bind-mounts your real node home, `${STEEMVM_HOME:-$HOME/.steemvm}`, at `/root/.steemvm`, and the repository at
   `/workspace`;

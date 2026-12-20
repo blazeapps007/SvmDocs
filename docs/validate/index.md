@@ -4,8 +4,8 @@ sidebar_position: 1
 # Overview
 
 :::tip v0.0.9 upgrade
-Mainnet runs v0.0.8. v0.0.9 is its first in-place upgrade, set by governance proposal #3. Stage it early and vote:
-see [Upgrade to v0.0.9](./upgrade-to-v0-0-9.md).
+Mainnet has run v0.0.9 since block 595,320 (20 December 2026). If your node stopped there, see
+[If the node halted without v0.0.9](./upgrade-to-v0-0-9.md#if-the-node-halted-without-v009).
 :::
 
 ## How validation works

@@ -85,8 +85,8 @@ halt with `BINARY UPDATED BEFORE TRIGGER`.
 
 ### Upgrading from v0.0.8 to v0.0.9
 
-v0.0.9 is mainnet's first in-place upgrade. It will be proposed as governance **proposal #3**, which sets the upgrade
-height; until then no plan is scheduled. You can stage it now:
+v0.0.9 was mainnet's first in-place upgrade. Governance **proposal #3** scheduled it, and it ran at block 595,320 on
+20 December 2026. Validators staged it beforehand like this:
 
 ```bash
 git fetch origin
@@ -100,7 +100,7 @@ git checkout release/v0.0.9
 resetting and re-syncing your node.
 :::
 
-Your node keeps running v0.0.8 and switches to v0.0.9 by itself at the height. Your oracle moves to the v0.0.9 client
+The node kept running v0.0.8 and switched to v0.0.9 by itself at the height. The oracle moved to the v0.0.9 client
 right away; it works with both versions.
 
 If the release branch gets new commits before the height (a rebuilt image, for example), re-stage it from the same

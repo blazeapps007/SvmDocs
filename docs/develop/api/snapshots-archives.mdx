@@ -10,10 +10,10 @@ using an archive node.
 <ProjectValue keyword="name" /> has no public snapshot download service (no data-directory tarballs) at this time.
 A new node has two ways to sync:
 
-- **Replay from genesis.** A node started from `Instructions/genesis.json` replays every block with one binary.
-  This is the default for `docker compose up -d` and is simple while the chain is young.
 - **State sync.** The node restores a recent state snapshot over P2P from other nodes and then follows the chain
-  normally. `new-validator.sh` and `reset.sh` set this up for you.
+  normally. `new-validator.sh` and `reset.sh` set this up for you. Use this unless you need the full history.
+- **Replay from genesis.** Since the v0.0.9 upgrade at block 595,320 this takes two binaries: v0.0.8 from
+  `Instructions/genesis.json` up to that block, then v0.0.9. Only an archive node needs it.
 
 ### State sync
 
@@ -55,7 +55,8 @@ An archive node keeps the application state of every height, so it can answer hi
 The public EVM JSON-RPC endpoint (<ProjectValue keyword="rpc_url" />) answers state queries back to the first blocks
 of the chain. The public Cosmos REST endpoint is pruned and only answers recent heights.
 
-To run your own archive node, start a node from genesis (not state sync) with pruning turned off:
+To run your own archive node, start a node from genesis (not state sync) with pruning turned off. Run v0.0.8 until it
+halts at block 595,320, then continue on v0.0.9:
 
 ```bash
 steemvmd start --pruning nothing
@@ -63,11 +64,14 @@ steemvmd start --pruning nothing
 
 or set `pruning = "nothing"` in `app.toml`. The repository's keyless public RPC node setup
 ([`rpc-node/`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/tree/release/v0.0.9/rpc-node)) does exactly
-this: it replays from genesis with `--pruning nothing`, enables the REST API, gRPC and the EVM JSON-RPC with the
+this: it runs with `--pruning nothing`, enables the REST API, gRPC and the EVM JSON-RPC with the
 `eth,net,web3,txpool,debug` namespaces and the EVM indexer, and refuses to start if a keyring is present in its
 home:
 
 ```bash
+# An empty volume starts at genesis, on v0.0.8, until it halts at block 595,320:
+RPC_IMAGE=steemblazer/steemvmd:v0.0.8 docker compose -f rpc-node/docker-compose.yml up -d
+# Then continue on the default image, v0.0.9:
 docker compose -f rpc-node/docker-compose.yml up -d
 docker logs -f steemvm-rpc
 ```

@@ -32,14 +32,15 @@ Details of the Compose project:
 
 | Setting | Value |
 |---|---|
-| Image | `${RPC_IMAGE:-steemblazer/steemvmd:v0.0.8}` |
+| Image | `${RPC_IMAGE:-steemblazer/steemvmd:v0.0.9}` |
 | Container | `steemvm-rpc` |
 | Node home | the named volume `steemvm-rpc-home` |
 | Ports | `8545`, `8546`, `26657`, `1317`, `9090`, all on `127.0.0.1` only; no p2p port is published |
 | Logs | `json-file`, 50 MB × 3 files |
 
-It runs without cosmovisor. At an upgrade height the node stops: set `RPC_IMAGE` to the new release's image (for
-example `steemblazer/steemvmd:v0.0.9`) and run `docker compose -f rpc-node/docker-compose.yml up -d` again.
+It runs without cosmovisor. At an upgrade height the node stops: set `RPC_IMAGE` to the new release's image and run
+`docker compose -f rpc-node/docker-compose.yml up -d` again. An empty volume starts at genesis, so run it with
+`RPC_IMAGE=steemblazer/steemvmd:v0.0.8` until it halts at block 595,320, then on the default v0.0.9.
 
 :::warning
 The RPC node publishes the same localhost ports as the validator's `docker-compose.yml`, so the two can't run on the

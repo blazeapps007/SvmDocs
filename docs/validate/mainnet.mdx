@@ -16,13 +16,14 @@ import ProjectValue from '@site/src/components/ProjectValue';
 
 ## Mainnet
 
-Mainnet was launched from genesis on release v0.0.8, so one binary replays every block from the canonical
-[`Instructions/genesis.json`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/Instructions/genesis.json).
+Mainnet was launched on release v0.0.8 from the canonical
+[`Instructions/genesis.json`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/Instructions/genesis.json)
+and upgraded in place to v0.0.9 at block 595,320. One binary can't replay both versions, so a new node state-syncs.
 Note that the displayed version might differ when a software upgrade proposal is active on chain.
 
 | Chain ID                | EVM Chain ID       | Description                     | Version                                                                                                              | Status |
 | ----------------------- | ------------------ | ------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------ |
-| `SteemVM-Manaslu-81630` | `81630` (`0x13ede`) | <ProjectValue keyword='name' /> Mainnet | [<Highlighter keyword="mainnet_version" />](https://github.com/blazeapps007/SteemVirtualMachine-EVM/tree/release/v0.0.8) | `Live` |
+| `SteemVM-Manaslu-81630` | `81630` (`0x13ede`) | <ProjectValue keyword='name' /> Mainnet | [<Highlighter keyword="mainnet_version" />](https://github.com/blazeapps007/SteemVirtualMachine-EVM/tree/release/v0.0.9) | `Live` |
 
 :::tip
 SteemVM has no public testnet at this time. To experiment, run a local node (see the
@@ -39,9 +40,8 @@ EVM transaction signed for a local node can be replayed on mainnet: use throwawa
 
 A SteemVM validator needs a **Steem identity**. Your validator's moniker must be your Steem username, that username
 must have an ACTIVE name link pointing at your validator key's address. `create-validator` is rejected until both hold.
-Until the v0.0.9 upgrade height, the validator's `details` must also carry the account's `owner`, `active` and
-`posting` public keys; from v0.0.9 `details` is free text. The setup scripts fill the keys in either way, which is
-harmless after the upgrade.
+The validator's `details` field is free text since v0.0.9. The setup scripts still fill in the account's `owner`,
+`active` and `posting` public keys, which is harmless.
 
 You need:
 
@@ -79,8 +79,7 @@ Then it:
 
 1. installs Docker with the Compose plugin, git, curl and jq;
 2. opens p2p port `26656` if `ufw` is active;
-3. clones the repository to `/opt/steemvm` (branch `release/v0.0.9`; its node image stays `v0.0.8`, the version
-   mainnet runs, until the v0.0.9 upgrade height);
+3. clones the repository to `/opt/steemvm` (branch `release/v0.0.9`, the version mainnet runs);
 4. runs `new-validator.sh` with your answers, CoinGecko as the price source, and state-sync from
    <ProjectValue keyword='cosmos_rpc_url' />.
 
@@ -165,7 +164,7 @@ docker compose up -d
 docker compose logs -f
 ```
 
-The first start pulls the <Highlighter keyword="docker_image" postText=":v0.0.8" /> image. On an empty node home the
+The first start pulls the <Highlighter keyword="docker_image" postText=":v0.0.9" /> image. On an empty node home the
 image's entrypoint seeds `Instructions/app.toml` and `Instructions/config.toml` from their `.example` templates, runs
 `steemvmd init`, copies in the mainnet `genesis.json`, and starts the node under cosmovisor. The node home is your
 host's `~/.steemvm` (override with `STEEMVM_HOME`).
@@ -176,9 +175,9 @@ moniker is the one in `validator.json`. The entrypoint copies the `Instructions/
 the home is empty; after that, edit `~/.steemvm/config/*.toml` and restart the node. See
 [Configuration](./setup-and-configuration/configuration.md).
 
-Without state sync, the node replays every block from genesis on the image's binary. That works only up to the
-v0.0.9 upgrade height; after it, a new node must state-sync (`new-validator.sh` does), see
-[State Sync](./setup-and-configuration/state-sync.md).
+**Set up state sync before the first start.** Without it, the node tries to replay every block from genesis, which
+stops because the chain has been through an upgrade. Fill in `[statesync]` in `Instructions/config.toml` as described
+in [State Sync](./setup-and-configuration/state-sync.md); `new-validator.sh` does it for you.
 
 ### 2. Wait for sync
 
@@ -277,8 +276,8 @@ The `details` field holds **public** keys (they start with `STM`). Never put a p
 published on-chain forever.
 :::
 
-The keys in `details` are required only until the v0.0.9 upgrade. From v0.0.9, `details` is free text (or empty),
-and only the moniker's name link is checked. `new-validator.sh` still fills in the keys, which is harmless.
+The keys in `details` are optional: since v0.0.9 the field is free text (or empty), and only the moniker's name link
+is checked. `new-validator.sh` still fills in the keys, which is harmless.
 
 ```bash
 docker exec -it steemvm-node /root/go/bin/steemvmd tx staking create-validator /workspace/validator.json \
@@ -325,9 +324,9 @@ Build with the Makefile, which stamps a fixed version. It needs Go and a C compi
 ```bash
 git clone https://github.com/blazeapps007/SteemVirtualMachine-EVM.git
 cd SteemVirtualMachine-EVM
-git checkout release/v0.0.8
+git checkout release/v0.0.9
 make install
-steemvmd version     # prints 0.0.8
+steemvmd version     # prints 0.0.9
 ```
 
 Then initialize the home, install the genesis and the config templates:
@@ -347,10 +346,10 @@ JSON-RPC server off (`[json-rpc] enable = false`); the Docker image turns it on 
 Run the node under cosmovisor so it switches binaries by itself at upgrade heights. See
 [Automated Upgrades](./upgrades/automated-upgrades) for the cosmovisor setup and a systemd unit.
 
-`release/v0.0.8` is the binary mainnet started on. A node that replays from genesis needs it up to the v0.0.9
-upgrade height, and v0.0.9 staged in `cosmovisor/upgrades/v0.0.9/bin` for the rest (`./update.sh --bare-metal
---stage v0.0.9` builds and stages it). A node that state-syncs after the upgrade height must start on the version the
-chain runs at that time.
+Set up [state sync](./setup-and-configuration/state-sync.md) before the first start: a node must start on the version
+the chain runs now. Only an archive node replays from genesis. It needs `release/v0.0.8` up to block 595,320, and
+v0.0.9 staged in `cosmovisor/upgrades/v0.0.9/bin` for the rest (`./update.sh --bare-metal --stage v0.0.9` builds and
+stages it).
 
 ## Peers
 
@@ -372,5 +371,5 @@ Your peer address is `<node-id>@<public-ip>:26656`.
 
 ## State Syncing a Node
 
-A new node can replay from genesis or state-sync from a recent snapshot. The scripts state-sync automatically. See
+A new node state-syncs from a recent snapshot. The scripts do it automatically. See
 [State Sync](./setup-and-configuration/state-sync).

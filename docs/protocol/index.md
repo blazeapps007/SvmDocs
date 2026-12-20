@@ -91,8 +91,8 @@ bridge fee goes entirely to stakers. Validator attestations ride free. See
 [Fees, burn and supply](fees-and-burn.md) and the [ante handler](modules/ante.md).
 
 Every parameter changes through on-chain [governance](modules/gov.md), and software upgrades happen in place at a
-height set by a governance proposal (see [Upgrades](modules/upgrade.md)). Mainnet runs release v0.0.8; v0.0.9, its
-first in-place upgrade, will be proposed as governance proposal #3.
+height set by a governance proposal (see [Upgrades](modules/upgrade.md)). Mainnet runs release v0.0.9, its
+first in-place upgrade (governance proposal #3, block 595,320).
 
 ## Name service and validator identity
 

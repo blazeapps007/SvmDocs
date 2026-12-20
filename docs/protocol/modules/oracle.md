@@ -83,9 +83,9 @@ bridge hits instead, the score would be about `0.917` and no duty at the floor: 
 #### Proposal 1
 
 Governance proposal 1 (expedited, passed on 2026-11-25) set `slash_window` to `100800` (~7 days) and
-`slash_fraction` to `0.001` (0.1%) as temporary relief while the bridge grace period was being built. Mainnet runs
-with those values. The v0.0.9 upgrade [restores the defaults](#upgrade-v009); it will be proposed as governance
-proposal #3 and is not on chain yet. See [Governance](gov.md#proposal-history).
+`slash_fraction` to `0.001` (0.1%) as temporary relief while the bridge grace period was being built. The v0.0.9
+upgrade [restored the defaults](#upgrade-v009) at block 595,320, so mainnet runs with `14400` and `0.01` again. See
+[Governance](gov.md#proposal-history).
 
 ### Price feed
 
@@ -210,7 +210,7 @@ The v0.0.9 upgrade handler calls `RestoreSlashing`, ending proposal 1's relief:
 
 Either way it emits one `oracle_slashing_restore` event in the upgrade block. The same binary makes the bridge grace
 period effective: `bridge_grace_blocks` (100 blocks) is already in mainnet's genesis, but v0.0.8 doesn't read it.
-v0.0.9 will be proposed as governance proposal #3; it isn't on chain yet. See [Upgrades](upgrade.md#v009).
+It ran at block 595,320 (governance proposal #3) and restored the defaults. See [Upgrades](upgrade.md#v009).
 
 ## Events
 

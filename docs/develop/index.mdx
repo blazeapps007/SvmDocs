@@ -50,9 +50,8 @@ Solidity contracts, stake it, or bridge it back out to Steem.
 
 - **Ethereum-compatible.** The chain runs a full EVM ([cosmos/evm](https://github.com/cosmos/evm)) with the standard
   Ethereum JSON-RPC, so Solidity, Hardhat, Foundry, Remix, ethers.js, viem and MetaMask work as they do on any EVM
-  chain. Mainnet runs release <ProjectValue keyword="mainnet_version" />; release
-  <ProjectValue keyword="latest_version" /> moves it to cosmos/evm <ProjectValue keyword="cosmos_evm_version" /> and
-  the Osaka rules at its upgrade height.
+  chain. Mainnet runs release <ProjectValue keyword="mainnet_version" />, with cosmos/evm
+  <ProjectValue keyword="cosmos_evm_version" /> and the Osaka rules.
 - **Steem accounts are first-class.** A name service links a Steem username to a chain address, verified by validator
   attestation and confirmed by the address owner. Contracts can resolve a Steem username on-chain through the
   `steembridge` precompile. See [Name service for dApps](/develop/smart-contracts/name-service).

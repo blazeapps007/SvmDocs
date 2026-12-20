@@ -4,7 +4,7 @@
 
 This document specifies the Ethereum Virtual Machine (EVM) module, `x/vm` of
 [cosmos/evm](https://github.com/cosmos/evm), as it runs on SteemVM. SteemVM release v0.0.9 uses cosmos/evm **v0.7.5**;
-mainnet runs v0.7.3 until the v0.0.9 upgrade, which still has to pass governance (it will be proposed as proposal #3).
+mainnet has run it since the v0.0.9 upgrade at block 595,320, and ran v0.7.3 before that.
 
 Smart contracts on SteemVM are ordinary Ethereum contracts. The module executes Ethereum transactions with
 go-ethereum's EVM, keeps contract code and storage in the Cosmos SDK state, and serves the Ethereum JSON-RPC API, so

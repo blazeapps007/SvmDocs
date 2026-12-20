@@ -8,8 +8,8 @@ import ProjectValue from '@site/src/components/ProjectValue';
 
 SteemVM runs go-ethereum's EVM through [cosmos/evm](https://github.com/cosmos/evm) inside a Cosmos SDK chain with
 CometBFT consensus. Solidity code, ABIs, wallets and tooling work as on Ethereum. This page lists what behaves
-differently, so nothing surprises you in production. It describes mainnet on release v0.0.8 (cosmos/evm v0.7.3) and,
-where noted, from the v0.0.9 upgrade (cosmos/evm v0.7.5).
+differently, so nothing surprises you in production. It describes mainnet on release v0.0.9 (cosmos/evm
+v0.7.5), which it has run since block 595,320.
 
 ## At a glance
 

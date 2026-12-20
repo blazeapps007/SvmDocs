@@ -122,7 +122,7 @@ message, with every parameter of the module listed:
 ## Example: a software upgrade
 
 SteemVM upgrades in place through `x/upgrade` and cosmovisor. The release `v0.0.9`, mainnet's first in-place
-upgrade, is governance **proposal #3** (height 595,320; voting ends 2026-12-15 23:59 UTC). The plan
+upgrade, was governance **proposal #3** (passed 2026-12-15, ran at height 595,320). The plan
 name must be exactly the release version, `v0.0.9`: it must match the upgrade handler registered in
 `app/upgrades.go`, the `Makefile` `VERSION`, and the cosmovisor directory `cosmovisor/upgrades/v0.0.9`.
 

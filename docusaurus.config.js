@@ -68,7 +68,7 @@ const config = {
       rest_url: "https://api.steemvmscan.com",
       rpc_url_local: "http://localhost:8545/",
       latest_version: "v0.0.9",
-      mainnet_version: "v0.0.8",
+      mainnet_version: "v0.0.9",
       cosmos_evm_version: "v0.7.5",
       evm_explorer_url: "https://evmscan.steemvmscan.com",
       cosmos_explorer_url: "https://steemvmscan.com",

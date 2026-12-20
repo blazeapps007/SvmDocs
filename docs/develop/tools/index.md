@@ -3,8 +3,8 @@
 Tools play a crucial role in blockchain development as they help streamline the development process and make it easier
 for developers to build and deploy decentralized applications (dApps). SteemVM runs a standard EVM behind a standard
 Ethereum JSON-RPC, so the usual Ethereum tooling works with it unchanged. You only need the network details:
-EVM chain ID `81630` and RPC URL `https://evm.steemvmscan.com` (or your own node). Compile for the `prague` EVM
-version until mainnet has passed the v0.0.9 upgrade. The most useful tools are:
+EVM chain ID `81630` and RPC URL `https://evm.steemvmscan.com` (or your own node). Compile for the `prague` or
+`osaka` EVM version. The most useful tools are:
 
 - [Tools and Plugins](./tools-plugins.md): smart contract languages and frameworks, development environments and
 contract libraries that work with SteemVM, such as Remix, Hardhat, Foundry and OpenZeppelin.

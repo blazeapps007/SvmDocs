@@ -48,8 +48,8 @@ stores this way. Releases `v0.0.4` to `v0.0.9` add no stores.
 ### Handlers on mainnet
 
 Mainnet was launched fresh from genesis on release v0.0.8, so the handlers `v0.0.3` to `v0.0.8` (written for an
-earlier chain) never run on mainnet: genesis already contains their results. **v0.0.9** is mainnet's first
-in-place upgrade; it will be proposed as governance proposal #3.
+earlier chain) never run on mainnet: genesis already contains their results. **v0.0.9** was mainnet's first
+in-place upgrade (governance proposal #3); its handler ran at block 595,320.
 
 ## Export State
 
@@ -93,4 +93,4 @@ are valid on mainnet too. Use throwaway keys.
 `steemvmd genesis migrate` is the Cosmos SDK's tool to convert a genesis file between SDK versions.
 SteemVM has never needed it: the chain is upgraded in place, and its genesis
 ([`Instructions/genesis.json`](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9/Instructions/genesis.json))
-is the v0.0.8 genesis that every node replays from.
+is the v0.0.8 genesis the chain was launched from.

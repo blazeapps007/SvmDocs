@@ -77,6 +77,9 @@ for the step-by-step flow.
 ./new-validator.sh --cleanup-full  # --cleanup, plus wipe the node home and volumes (irreversible)
 ```
 
+Before it starts the node, it checks that the node image is the version the chain runs, and that a snapshot from after
+that version's upgrade height exists (one is taken every 1,000 blocks). If not, it stops and tells you what to do.
+
 - `--fix-config` patches `[mempool] type = "flood"` to `"app"` in `Instructions/config.toml` and the node home's
   `config.toml`, touching nothing else, and restarts the node. It never touches keys, `validator.json` or the
   mnemonic.
@@ -127,8 +130,8 @@ Either way it restarts the oracle that was running on its published image, with 
 ./reset.sh --seed-rpc <url>         # CometBFT RPC of a synced node, for the trust anchor and peer
 ```
 
-`--no-statesync` replays from genesis, which only works while the chain has had no coordinated upgrade. It is
-automatic on a chain younger than 1,500 blocks.
+`--no-statesync` replays from genesis, which only works while the chain has had no coordinated upgrade. Mainnet has
+had one, so don't use it there. It is automatic on a chain younger than 1,500 blocks.
 
 `reset.sh` points cosmovisor at the node image's own binary (the one `docker-compose.yml` names). After a coordinated
 upgrade, use `./update.sh --resync` for a broken node instead: it picks the binary the chain runs.
@@ -261,7 +264,7 @@ See [Slashing and Jailing](../slashing-and-jailing.md#unjailing) for what it che
 
 ## `unpin_images.sh`
 
-`docker-compose.yml` names each release's images as defaults (`${STEEMVM_IMAGE:-steemblazer/steemvmd:v0.0.8}` and
+`docker-compose.yml` names each release's images as defaults (`${STEEMVM_IMAGE:-steemblazer/steemvmd:v0.0.9}` and
 the three oracle images). A value in the repository-root `.env` overrides them on every later release. This script
 comments out such pins (`STEEMVM_IMAGE`, `STEEMVM_STAGE_IMAGE`, `ORACLE_GO_IMAGE`, `ORACLE_PYTHON_IMAGE`,
 `ORACLE_JS_IMAGE`) and leaves the rest of `.env` alone:

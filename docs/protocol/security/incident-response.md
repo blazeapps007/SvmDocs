@@ -39,8 +39,8 @@ validators.
 
 ## The v0.0.9 controlled test
 
-Release v0.0.9, SteemVM's first in-place upgrade on mainnet, runs the first EVM transaction reversal as a
-**controlled test**. The upgrade will be proposed as governance proposal #3, which sets the upgrade height.
+Release v0.0.9, SteemVM's first in-place upgrade on mainnet, ran the first EVM transaction reversal as a
+**controlled test**, at block 595,320 (governance proposal #3).
 
 Between SteemVM blocks 123,703 and 268,015, the EVM address `0xde3c86e588cc0760b91f33a14d712e494f150795` sent test
 transfers, on purpose, to five EVM addresses. In the upgrade block, v0.0.9 moves what is still at those five addresses

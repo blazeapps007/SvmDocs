@@ -4,9 +4,16 @@ sidebar_position: 3
 
 # Upgrade to v0.0.9
 
-Mainnet (`SteemVM-Manaslu-81630`) runs v0.0.8, the version it was launched on. v0.0.9 is its first in-place upgrade.
-It runs under cosmovisor at a height set by governance: no reset, no resync and no new genesis. This page is the
-checklist for validators. The background on cosmovisor and `update.sh` is in
+:::tip Done
+Mainnet (`SteemVM-Manaslu-81630`) upgraded to v0.0.9 at block **595,320**, on 20 December 2026 at 01:39 UTC (07:24
+Nepal time). If your node stopped at that block, go to
+[If the node halted without v0.0.9](#if-the-node-halted-without-v009). To check a node that switched, see
+[After the Height](#5-after-the-height).
+:::
+
+v0.0.9 was mainnet's first in-place upgrade, from v0.0.8, the version it was launched on. It ran under cosmovisor at a
+height set by governance: no reset, no resync and no new genesis. Sections 1 to 4 are the checklist validators
+followed before the height. The background on cosmovisor and `update.sh` is in
 [Automated Upgrades](./upgrades/automated-upgrades.md).
 
 ## Timeline
@@ -14,8 +21,8 @@ checklist for validators. The background on cosmovisor and `update.sh` is in
 | Step | What it does | When |
 |---|---|---|
 | Governance **proposal #2** | A `MsgUpdateParams` for x/gov: `voting_period` goes from 48 hours to 7 days (`604800s`). Every other governance parameter stays as it is | **Passed** 8 December 2026, 23:49 UTC |
-| Governance **proposal #3** | A software upgrade with the plan name `v0.0.9`. It sets the upgrade height | Submitted 8 December 2026. Voting ends 15 December 2026, 23:59 UTC |
-| Upgrade height | Every node halts on v0.0.8 and cosmovisor restarts it on v0.0.9 | **595,320**, about 20 December 2026, 03:15 UTC (09:00 Nepal time) |
+| Governance **proposal #3** | A software upgrade with the plan name `v0.0.9`. It sets the upgrade height | **Passed** 15 December 2026, 23:59 UTC |
+| Upgrade height | Every node halts on v0.0.8 and cosmovisor restarts it on v0.0.9 | **595,320**, 20 December 2026, 01:39 UTC (07:24 Nepal time) |
 
 Check the proposals and the scheduled plan at any time:
 
@@ -25,8 +32,7 @@ docker exec steemvm-node /root/go/bin/steemvmd query gov proposal 3 --home /root
 curl -s https://api.steemvmscan.com/cosmos/upgrade/v1beta1/current_plan
 ```
 
-`current_plan` returns `{"plan":null}` until proposal #3 has passed. After that it shows the plan's `name`
-(`v0.0.9`) and `height`.
+`current_plan` returns `{"plan":null}` when no upgrade is scheduled, as now that v0.0.9 has run.
 
 ## What Changes for Validators
 
@@ -52,8 +58,7 @@ The upgrade block also runs a controlled EVM transaction reversal: test transfer
 
 ## 1. Stage v0.0.9
 
-Run this in the repository checkout you installed from (`/opt/steemvm` if you used `install.sh`). You can do it now,
-before proposal #3 exists:
+Run this in the repository checkout you installed from (`/opt/steemvm` if you used `install.sh`), before the height:
 
 ```bash
 git fetch origin
@@ -75,8 +80,8 @@ service and falls back to resetting and re-syncing your node.
 3. moves your oracle container (go, python or js) to the `v0.0.9` oracle image right away, and checks that it stays
    up for 20 seconds.
 
-Your node keeps running v0.0.8 and keeps its data. Leave the node image in `docker-compose.yml` as shipped
-(`steemblazer/steemvmd:v0.0.8`): it only launches cosmovisor.
+Your node keeps running v0.0.8 and keeps its data. Leave the node image in `docker-compose.yml` as shipped: it only
+launches cosmovisor.
 
 ### Staged v0.0.9 before? Stage again
 
@@ -185,9 +190,9 @@ docker exec steemvm-node readlink /root/.steemvm/cosmovisor/current         # ..
 curl -s http://localhost:26657/status | grep catching_up                     # "catching_up": false
 ```
 
-While `docker-compose.yml` names the `v0.0.8` node image, `/root/go/bin/steemvmd version` inside the container still
-prints `0.0.8`: that is the image's own binary, which only launches cosmovisor. cosmovisor runs the binary in
-`cosmovisor/current`.
+If your container was created before the height, `/root/go/bin/steemvmd version` inside it still prints `0.0.8`: that
+is the image's own binary, which only launches cosmovisor. cosmovisor runs the binary in `cosmovisor/current`. The
+default image in `docker-compose.yml` is now `v0.0.9`; the container moves to it the next time it is recreated.
 
 Then check your validator:
 
@@ -211,11 +216,13 @@ A node that reached the height without the staged binary stops and can't start a
 checkout:
 
 ```bash
-git pull && ./update.sh
+git fetch origin && git checkout release/v0.0.9 && git pull
+./update.sh
 ```
 
 `update.sh` finds the halt (`data/upgrade-info.json`), stages v0.0.9, points cosmovisor at it and restarts the node
-once. The node carries on from where it stopped. Unjail afterwards if it was jailed for downtime.
+once. The node carries on from where it stopped. If it was jailed for downtime, run `./unjail.sh` once it has caught
+up. `unjail.sh` doesn't upgrade a node, so run `update.sh` first.
 
 ### `BINARY UPDATED BEFORE TRIGGER`
 

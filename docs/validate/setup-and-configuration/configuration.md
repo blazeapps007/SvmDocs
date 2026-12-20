@@ -55,7 +55,7 @@ The repository's `docker-compose.yml` defines the node and the three oracle serv
 
 | Service | Container | Image (default) | Starts with |
 |---|---|---|---|
-| `steemvm` | `steemvm-node` | `steemblazer/steemvmd:v0.0.8` (`STEEMVM_IMAGE`) | `docker compose up -d` |
+| `steemvm` | `steemvm-node` | `steemblazer/steemvmd:v0.0.9` (`STEEMVM_IMAGE`) | `docker compose up -d` |
 | `oracle-go` | `steemvm-oracle-go` | `steemblazer/steemvm-oracle-go:v0.0.9` (`ORACLE_GO_IMAGE`) | `--profile go` |
 | `oracle-python` | `steemvm-oracle-python` | `steemblazer/steemvm-oracle-python:v0.0.9` (`ORACLE_PYTHON_IMAGE`) | `--profile python` |
 | `oracle-js` | `steemvm-oracle-js` | `steemblazer/steemvm-oracle-js:v0.0.9` (`ORACLE_JS_IMAGE`) | `--profile js` |
