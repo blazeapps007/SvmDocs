@@ -210,6 +210,24 @@ Rebuilds `persistent_peers` from the network's live node list:
 ./update_peers.sh                 # patch only; restart later with: docker compose restart steemvm
 ```
 
+The node container also runs it on every start (`docker compose up -d`, `docker restart`), so the list stays current. That
+adds about 10 seconds. If it fails or takes over 40 seconds, the node starts with the list it has. Two ways to keep your
+own list:
+
+- set `UPDATE_PEERS=0` in the repository-root `.env`;
+- set `pex = false` in `config.toml`, as for a validator behind sentry nodes.
+
+A node on another chain than `SteemVM-Manaslu-81630` is left alone.
+
+This needs the `steemblazer/steemvmd:v0.0.9` image published on 20 December 2026 or later. The tag didn't change, so
+fetch it once with `--pull always`. This restarts the node and the oracle (`go`, `python` or `js`):
+
+```bash
+git pull && docker compose --profile go up -d --pull always
+```
+
+It contains the same `steemvmd` binary as before, so it makes no difference to consensus.
+
 Candidates come from `https://rpc.steemvmscan.com` (its own node from `/status` and its connected peers from
 `/net_info`), the peers your own node is connected to, and a standing list of validator IPs and node IDs. If the public
 RPC is down, the peers already in `config.toml` are candidates too. A candidate is kept only if its p2p port answers
