@@ -53,12 +53,15 @@ operating:
 
 | Client | Compose profile | Image | Notes |
 |---|---|---|---|
-| Go | `go` | `steemblazer/steemvm-oracle-go:v0.0.9` | Reference implementation (`oracle/go`) |
+| Go | `go` | `steemblazer/steemvm-oracle-go:v0.0.9a` | Reference implementation (`oracle/go`), and the only one with the bridge to BNB Chain |
 | Python | `python` | `steemblazer/steemvm-oracle-python:v0.0.9` | `oracle/python` |
 | JS / Node | `js` | `steemblazer/steemvm-oracle-js:v0.0.9` | `oracle/js` |
 
 All three pass the same shared test vectors and produce byte-identical `svm.bank` ballots, so a validator set can mix
 them freely.
+
+The Go client can also run [the bridge to BNB Chain](./bridge-to-bnb-chain.md). It's off by default and not on mainnet
+yet. `docker exec steemvm-oracle-go steem-oracle-go version` prints the Go client's release.
 
 :::danger
 Run **exactly one** oracle client per validator. Two clients would race on the same signing key and scan cursor. The
