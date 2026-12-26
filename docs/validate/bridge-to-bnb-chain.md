@@ -25,7 +25,9 @@ address is announced.
 - **Only the oracle changes.** This isn't a chain upgrade: you don't reset or re-sync your node.
 - **Only the Go oracle has the bridge.** If you run Python or JS, [switch to Go](#if-you-run-the-python-or-js-oracle)
   before step 2.
-- **The bridge starts only when validators with 90% of the stake have joined.** After that, transfers need 75% online. So every validator should join before the start: with only the largest seven, one large validator offline would stop transfers.
+- **The bridge starts only when validators with 90% of the stake have joined.** After that, transfers need 75% online.
+  So every validator should join before the start: with only the largest seven, one large validator offline would stop
+  transfers.
 
 ## 1. Update your oracle
 
