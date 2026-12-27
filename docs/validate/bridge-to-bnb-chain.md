@@ -7,11 +7,15 @@ sidebar_position: 5.5
 This guide is for SteemVM validators. It covers joining the bridge, which takes one command, and what to do when
 something goes wrong.
 
+:::info
+**The bridge is open since 27 December 2026, 12:03 UTC.** Validators with 97.96% of the stake had checked the contracts and
+voted for it. If you haven't updated your oracle yet, you can still join at any time. If you installed `v0.0.9a` before that
+date, run the command in [step 1](#1-update-your-oracle) again: the earlier image doesn't know the
+[contract addresses](https://github.com/blazeapps007/evm-bridge/blob/main/DEPLOYMENTS.md).
+:::
+
 :::caution
-**The contracts are on mainnet since 27 December 2026** ([addresses](https://github.com/blazeapps007/evm-bridge/blob/main/DEPLOYMENTS.md)).
-The bridge is closed until enough validators have updated. If you installed `v0.0.9a` before that date, run the command in
-[step 1](#1-update-your-oracle) again: the earlier image doesn't know the addresses. No independent auditor has checked the
-contracts.
+No independent auditor has checked the contracts.
 :::
 
 **In short**
@@ -19,7 +23,7 @@ contracts.
 | Step | What you do | You need |
 |---|---|---|
 | 1 | Update the oracle to `v0.0.9a` | At least 1.2 STEEM at your operator address |
-| 2 | Nothing: your oracle checks the contracts and votes to open the bridge | |
+| 2 | Nothing: your oracle makes its own key and starts to sign transfers | |
 | If you like | Become a messenger, who carries transfers to BNB for a fee | At least 0.005 BNB |
 
 - **Only the oracle changes.** This isn't a chain upgrade: you don't reset or re-sync your node.
@@ -32,7 +36,7 @@ contracts.
 From the SteemVM repository root on your server:
 
 ```sh
-./update.sh release/v0.0.9a
+git pull && ./update.sh release/v0.0.9a
 ```
 
 This switches your checkout to the release and moves your oracle to the new image. Your `oracle/.env` stays as it is,
@@ -62,17 +66,14 @@ docker compose logs -f oracle-go
    oracle's data volume.
 2. **It sends that key 1 STEEM** from your operator address, once, to pay for its reports. They cost well under 0.001
    STEEM each. If your address holds less than 1.2 STEEM, the log asks you to send some.
-3. **It checks the contracts:** that each one was created by the published transaction, that its code is part of this
-   release, and that no one but the validators can change it.
-4. **It votes to open the bridge**, but only if every check passes. If one fails, the log says `NOT VOTING TO OPEN IT`
-   and why. It tries again later.
+3. **It takes part in every transfer:** it signs transfers to BNB, and confirms and pays out transfers from BNB.
 
-**The bridge opens by itself** as soon as validators with 90% of the stake have voted. From 48 hours after the
-deployment, 75% is enough. The log then says `THE BRIDGE IS OPEN`. If you join later, your oracle simply takes part
-from then on.
+**The opening is done, so there is nothing to vote on when you join.** Before it, each oracle checked that every contract
+was created by the published transaction, that its code was part of the release, and that no one but the validators can
+change it. An oracle that joins now doesn't repeat this check. You can read the source code of every contract on the
+explorers, from the [address list](https://github.com/blazeapps007/evm-bridge/blob/main/DEPLOYMENTS.md).
 
-Your oracle does this only for the first opening. After a pause, the bridge opens again only when operators vote for
-it by hand.
+**After a pause,** the bridge opens again only when operators vote for it by hand.
 
 **Look at the result:**
 
@@ -80,11 +81,11 @@ it by hand.
 docker exec steemvm-oracle-go steem-oracle-go bridge status
 ```
 
-Before the opening it shows how much has voted. After it, for each token, what is `locked` and what is `minted`. Those
-two should match. They can differ for a moment while a transfer is on its way.
+It shows, for each token, what is `locked` and what is `minted`. Those two should match. They can differ for a moment
+while a transfer is on its way.
 
-**In the first day or so you're listed under your operator address,** and `bridge status` says that your bridge key
-has weight 0. That's normal: your bridge key takes over with the first validator update.
+**At first you're listed under your operator address,** and `bridge status` says that your bridge key has weight 0.
+That's normal: your bridge key takes over with the next validator update.
 
 ### If you want to decide yourself
 
@@ -96,7 +97,6 @@ docker compose --profile go up -d --no-deps oracle-go
 
 | Setting | What it does |
 |---|---|
-| `ORACLE_BRIDGE_AUTO_OPEN=false` | Your oracle takes part but doesn't vote for the opening. Check with `bridge verify-deployment`, then vote with `bridge unpause` |
 | `ORACLE_BRIDGE_ENABLED=false` | Your oracle takes no part in the bridge |
 
 **If your node runs without Docker:** set `enable = true` under `[json-rpc]` in `app.toml`, with `address =
@@ -129,7 +129,8 @@ The other oracles check your balance and approve you by themselves. After some m
 `listed`. Messengers take turns, so several can run at once. If your BNB runs low you're only skipped, and there is no
 penalty. To stop, set it to `false` and restart.
 
-At least three validators should be messengers, so that one can fail without stopping transfers.
+**More messengers are needed.** At least three validators should do this, so that one can fail without stopping transfers
+to BNB. At the opening there was only one.
 
 ## Everyday use
 
@@ -160,8 +161,7 @@ alias bridge='docker exec -it steemvm-oracle-go steem-oracle-go bridge'
 
 - **Your oracle never votes on settings or new code by itself.** Read what `bridge approve` shows before you type
   `yes`. By itself it only
-  signs transfers, new validator lists and messengers, votes for the first opening, and votes to pause when something is
-  wrong.
+  signs transfers, new validator lists and messengers, and votes to pause when something is wrong.
 - **For an upgrade,** update your oracle first. It refuses to vote for code that isn't part of its own release.
 - **Your share of the bridge fee** goes to your operator address automatically. To use another one, set
   `ORACLE_BRIDGE_PAYEE=0x...`.
@@ -172,8 +172,6 @@ alias bridge='docker exec -it steemvm-oracle-go steem-oracle-go bridge'
 |---|---|---|
 | `bridge started` | The bridge part runs | Nothing |
 | `send about 1 STEEM to the bridge key` | It has no STEEM for gas, and your operator address has too little to send it some | Send about 1 STEEM to the bridge key: `bridge address` shows it |
-| `NOT VOTING TO OPEN IT` | A check of the contracts failed. Your oracle tries again later | If it stays, tell the other validators, and don't vote by hand |
-| `waiting for the other validators to vote` | Your vote counts. It shows how much has voted | Nothing |
 | `bridge idle … isn't in the validator set yet` | You became a validator after the start | Wait: you're in after the next validator update, at most once a day plus about 6 hours |
 | `THE BRIDGE ISN'T RUNNING` | A setting is wrong. Price votes and Steem duties go on | Fix what the message names, then restart |
 | `skipping an RPC provider for now` | One BNB data provider failed | Nothing. The oracle asks others |
@@ -220,14 +218,14 @@ don't use `-v`.
 - **Take addresses only from the official sources.** Anyone can create a token called `wSTEEM`.
 - **Stay online.** There is no penalty for missing bridge duties in this phase, but the bridge stops when less than
   75% of the weight signs. Tell the others before longer maintenance.
-- **Know the risk.** The bridge starts without a limit on transfers, so the validators' keys protect everything in it.
+- **Know the risk.** The bridge has no limit on transfers, so the validators' keys protect everything in it.
   No independent audit has been done yet.
 
 ## More
 
 - [How the bridge works, in
   detail](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9a/docs/evm-bridge/SPEC.md)
-- [Contracts, test results and addresses on the test
-  networks](https://github.com/blazeapps007/evm-bridge/blob/main/DEPLOYMENTS.md)
+- [Contract addresses on mainnet and the test networks, and test
+  results](https://github.com/blazeapps007/evm-bridge/blob/main/DEPLOYMENTS.md)
 - [Every oracle
   setting](https://github.com/blazeapps007/SteemVirtualMachine-EVM/blob/release/v0.0.9a/oracle/.env.example)
