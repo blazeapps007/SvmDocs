@@ -47,6 +47,25 @@ The RPC node publishes the same localhost ports as the validator's `docker-compo
 same host as shipped. Never put a validator's key, home or `priv_validator_key.json` in the RPC node's volume.
 :::
 
+## Local Snapshots
+
+From `release/v0.0.9a` on, `rpc-node/snapshot.sh` saves the node's whole chain history to one file and puts it back. That
+takes minutes, while a replay from genesis takes hours. Run it from the repository root:
+
+```bash
+./rpc-node/snapshot.sh take             # the node pauses for a few seconds
+./rpc-node/snapshot.sh list
+./rpc-node/snapshot.sh restore <file>
+```
+
+- The files go to `rpc-node/snapshots/`, which git and Docker ignore. In December 2026 one was 5.6 GB, for 13.5 GB of
+  chain data. While it's packed, keep as much space free as the chain data takes.
+- `restore` also works when the container and the volume are gone. The node then catches up from its peers.
+- Data that was in the volume before a restore stays there as `.before-restore`. Delete it before the next restore.
+- A snapshot holds no keys and no settings. It needs the image of the version the chain ran at that block, so take a new
+  one after each upgrade.
+- Old files aren't deleted. Keep a copy on another disk: a snapshot on the same disk doesn't help when that disk fails.
+
 ## TLS Reverse Proxy with nginx
 
 `Instructions/nginx.conf` maps one subdomain to each local port:
